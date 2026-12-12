@@ -22,6 +22,24 @@ export async function GET(_request: NextRequest, context: RouteContext) {
   }
 }
 
+export async function PATCH(request: NextRequest, context: RouteContext) {
+  try {
+    const { id } = await context.params;
+    const body = await request.json();
+    const backendRes = await backendFetch(
+      `/letters/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      },
+    );
+
+    return successResponse(backendRes.data, backendRes.status);
+  } catch (err) {
+    return handleRouteError(err);
+  }
+}
+
 export async function DELETE(_request: NextRequest, context: RouteContext) {
   try {
     const { id } = await context.params;

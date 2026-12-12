@@ -776,10 +776,10 @@ export class HttpApiRepository implements ICapsuleRepository {
 
   async updateNote(id: string, note: string | null): Promise<Letter> {
     const data = await this.request<RawLetterResponse>(
-      `/letters/${encodeURIComponent(id)}/note`,
+      `/letters/${encodeURIComponent(id)}`,
       {
         method: "PATCH",
-        body: JSON.stringify({ note_from_today: note }),
+        body: JSON.stringify({ letter: { note_from_today: note } }),
       },
     );
 
