@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { backendFetch, BackendClientError } from "@/lib/server/backend-client";
 import { setAuthCookie } from "@/lib/server/api-response";
 import { buildPublicUrl } from "@/lib/server/public-origin";
+import {
+  REDIRECT_AFTER_LOGIN_COOKIE,
+  sanitizeRedirectPath,
+} from "@/lib/authRedirect";
 
 interface OAuthCallbackResponse {
   data?: {
@@ -55,9 +59,18 @@ export async function GET(
       );
     }
 
+    const redirectAfterLogin =
+      sanitizeRedirectPath(
+        request.cookies.get(REDIRECT_AFTER_LOGIN_COOKIE)?.value,
+      ) || "/dashboard";
     const response = NextResponse.redirect(
-      buildPublicUrl("/dashboard", request),
+      buildPublicUrl(redirectAfterLogin, request),
     );
+    response.cookies.set(REDIRECT_AFTER_LOGIN_COOKIE, "", {
+      path: "/",
+      maxAge: 0,
+      sameSite: "lax",
+    });
     if (payload?.token) {
       setAuthCookie(response, payload.token);
     }

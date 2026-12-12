@@ -76,6 +76,10 @@ export interface Letter {
   predictions: Prediction[];
   stampId?: string | null;
   stamp?: LetterStampInfo | null;
+  specialDate?: LetterSpecialDateSummary | null;
+  promptAnswers?: LetterPromptAnswer[];
+  noteFromToday?: string | null;
+  noteFromTodayUpdatedAt?: string | null;
 }
 
 export interface UserPreferences {
@@ -112,6 +116,8 @@ export interface CreateLetterInput {
     category: PredictionCategory;
     prediction: string;
   }>;
+  specialDateSlug?: string | null;
+  promptAnswers?: LetterPromptAnswerSubmission[];
 }
 
 export interface UpdateRealityPredictionInput {
@@ -220,4 +226,98 @@ export interface InspirationFilters {
   page?: number;
   perPage?: number;
   per_page?: number;
+}
+
+export type SpecialDateCategory =
+  "celebration" | "family" | "seasonal" | "cultural" | "milestone";
+
+export type SpecialDatePromptType =
+  "text" | "textarea" | "radio" | "checkbox" | "scale";
+
+export interface SpecialDatePromptOption {
+  value: string;
+  label: string;
+}
+
+export interface SpecialDatePromptConfig {
+  placeholder?: string;
+  maxLength?: number;
+  maxSelections?: number;
+  min?: number;
+  max?: number;
+  minLabel?: string;
+  maxLabel?: string;
+}
+
+export interface SpecialDatePrompt {
+  slug: string;
+  question: string;
+  questionType: SpecialDatePromptType;
+  options: SpecialDatePromptOption[];
+  config: SpecialDatePromptConfig;
+  position: number;
+}
+
+export interface SpecialDateItem {
+  slug: string;
+  title: string;
+  description: string;
+  letterPlaceholder: string;
+  category: SpecialDateCategory;
+  iconSvg: string;
+  countryCode?: string | null;
+  defaultMonth: number | null;
+  defaultDay: number | null;
+  occurrenceDate: string | null;
+  daysUntil: number | null;
+  promptsCount: number;
+  position: number;
+  prompts?: SpecialDatePrompt[];
+}
+
+export interface SpecialDateDetail extends SpecialDateItem {
+  prompts: SpecialDatePrompt[];
+}
+
+export interface SpecialDateFilters {
+  country?: string;
+  category?: string;
+  q?: string;
+  year?: number;
+  limit?: number;
+  page?: number;
+  perPage?: number;
+}
+
+export interface LetterSpecialDateSummary {
+  slug: string;
+  title: string;
+  category: SpecialDateCategory;
+  iconSvg: string;
+}
+
+export type PromptAnswerPayload =
+  | { text: string }
+  | { value: string; label: string }
+  | { values: string[]; labels: string[] }
+  | {
+      value: number;
+      min: number;
+      max: number;
+      minLabel?: string;
+      maxLabel?: string;
+    };
+
+export interface LetterPromptAnswer {
+  id: string;
+  promptSlug: string;
+  question: string;
+  questionType: SpecialDatePromptType;
+  answer: PromptAnswerPayload;
+  position: number;
+}
+
+export interface LetterPromptAnswerSubmission {
+  promptSlug: string;
+  value: string | string[] | number;
 }

@@ -20,6 +20,10 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  sanitizeRedirectPath,
+  setPostLoginRedirectCookie,
+} from "@/lib/authRedirect";
 
 function AuthenticatedShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -37,9 +41,16 @@ function AuthenticatedShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (!isAuthLoading && !isAuthenticated) {
-      router.replace("/login");
+      const qs = searchParams.toString();
+      const target = sanitizeRedirectPath(`${pathname}${qs ? `?${qs}` : ""}`);
+      if (target) {
+        setPostLoginRedirectCookie(target);
+        router.replace(`/login?next=${encodeURIComponent(target)}`);
+      } else {
+        router.replace("/login");
+      }
     }
-  }, [isAuthLoading, isAuthenticated, router]);
+  }, [isAuthLoading, isAuthenticated, pathname, searchParams, router]);
 
   if (!isAuthLoading && !isAuthenticated) {
     return <div className="min-h-screen bg-parchment" />;
@@ -324,6 +335,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname === "/about" ||
     pathname === "/terms" ||
     pathname === "/privacy" ||
+    pathname === "/special-dates" ||
+    pathname.startsWith("/special-dates/") ||
     pathname.startsWith("/letters/success");
 
   if (isPublicPage) {

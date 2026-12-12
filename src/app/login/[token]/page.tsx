@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/context/AuthContext";
 import { useTimeEcho } from "@/lib/context/TimeEchoContext";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { consumePostLoginRedirect } from "@/lib/authRedirect";
 import { Mail, CheckCircle2, AlertTriangle } from "lucide-react";
 
 interface TokenLoginPageProps {
@@ -43,7 +44,7 @@ export default function TokenLoginPage({ params }: TokenLoginPageProps) {
 
         timerId = setTimeout(() => {
           if (isMounted) {
-            router.push("/dashboard");
+            router.push(consumePostLoginRedirect());
           }
         }, 1200);
       } catch (err) {

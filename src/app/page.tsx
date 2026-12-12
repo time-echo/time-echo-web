@@ -24,6 +24,7 @@ import { ArchivalLoader } from "@/components/ui/ArchivalLoader";
 import { ArchivalDatePicker } from "@/components/ui/ArchivalDatePicker";
 import { Slider } from "@/components/ui/Slider";
 import { SocialProof } from "@/features/landing/components/SocialProof";
+import { SpecialDatesSection } from "@/features/special-dates";
 import { useLetterFunnel } from "@/features/capsules/hooks/useLetterFunnel";
 import {
   InspirationPromptLabel,
@@ -859,6 +860,8 @@ export default function HomePage() {
       </section>
 
       <SocialProof />
+
+      <SpecialDatesSection />
 
       <section className="space-y-10">
         <div className="text-center space-y-2">

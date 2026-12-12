@@ -15,6 +15,14 @@ import {
   InspirationItemResponse,
   InspirationDetailResponse,
   InspirationFilters,
+  SpecialDateItem,
+  SpecialDateDetail,
+  SpecialDateFilters,
+  LetterSpecialDateSummary,
+  LetterPromptAnswer,
+  PromptAnswerPayload,
+  SpecialDatePromptType,
+  SpecialDateCategory,
 } from "@/types/timeecho";
 
 export class ApiError extends Error {
@@ -105,6 +113,44 @@ interface RawLetterResponse {
   stamp_slug?: string | null;
   stampSlug?: string | null;
   stamp?: LetterStampInfo | null;
+  special_date?: {
+    slug: string;
+    title: string;
+    category: SpecialDateCategory;
+    icon_svg?: string;
+    iconSvg?: string;
+  } | null;
+  specialDate?: {
+    slug: string;
+    title: string;
+    category: SpecialDateCategory;
+    icon_svg?: string;
+    iconSvg?: string;
+  } | null;
+  prompt_answers?: Array<{
+    id: string | number;
+    prompt_slug?: string;
+    promptSlug?: string;
+    question: string;
+    question_type?: SpecialDatePromptType;
+    questionType?: SpecialDatePromptType;
+    answer: PromptAnswerPayload;
+    position: number;
+  }>;
+  promptAnswers?: Array<{
+    id: string | number;
+    prompt_slug?: string;
+    promptSlug?: string;
+    question: string;
+    question_type?: SpecialDatePromptType;
+    questionType?: SpecialDatePromptType;
+    answer: PromptAnswerPayload;
+    position: number;
+  }>;
+  note_from_today?: string | null;
+  noteFromToday?: string | null;
+  note_from_today_updated_at?: string | null;
+  noteFromTodayUpdatedAt?: string | null;
 }
 
 interface ApiErrorPayload {
@@ -245,6 +291,26 @@ export class HttpApiRepository implements ICapsuleRepository {
       (data.stampId != null ? String(data.stampId) : null) ||
       null;
 
+    const rawSpecialDate = data.specialDate ?? data.special_date ?? null;
+    const specialDate: LetterSpecialDateSummary | null = rawSpecialDate
+      ? {
+          slug: rawSpecialDate.slug,
+          title: rawSpecialDate.title,
+          category: rawSpecialDate.category,
+          iconSvg: rawSpecialDate.iconSvg || rawSpecialDate.icon_svg || "",
+        }
+      : null;
+
+    const rawPromptAnswers = data.promptAnswers ?? data.prompt_answers ?? [];
+    const promptAnswers: LetterPromptAnswer[] = rawPromptAnswers.map((pa) => ({
+      id: String(pa.id),
+      promptSlug: pa.promptSlug || pa.prompt_slug || "",
+      question: pa.question,
+      questionType: pa.questionType || pa.question_type || "textarea",
+      answer: pa.answer,
+      position: pa.position,
+    }));
+
     return {
       id: String(data.id),
       docketNumber,
@@ -269,6 +335,11 @@ export class HttpApiRepository implements ICapsuleRepository {
       predictions,
       stampId,
       stamp,
+      specialDate,
+      promptAnswers,
+      noteFromToday: data.noteFromToday ?? data.note_from_today ?? null,
+      noteFromTodayUpdatedAt:
+        data.noteFromTodayUpdatedAt ?? data.note_from_today_updated_at ?? null,
     };
   }
 
@@ -398,6 +469,7 @@ export class HttpApiRepository implements ICapsuleRepository {
             ? Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
             : "UTC"),
         stamp_slug: stampSlug,
+        special_date_slug: input.specialDateSlug || undefined,
         emotional_snapshot_attributes: {
           happiness_level: input.emotionalSnapshot.happinessLevel,
           anxiety_level: input.emotionalSnapshot.anxietyLevel,
@@ -407,6 +479,14 @@ export class HttpApiRepository implements ICapsuleRepository {
           category: p.category,
           prediction: p.prediction,
         })),
+        ...(input.promptAnswers && input.promptAnswers.length > 0
+          ? {
+              prompt_answers_attributes: input.promptAnswers.map((pa) => ({
+                prompt_slug: pa.promptSlug,
+                value: pa.value,
+              })),
+            }
+          : {}),
       },
     };
 
@@ -592,6 +672,83 @@ export class HttpApiRepository implements ICapsuleRepository {
     }
   }
 
+  async getSpecialDates(
+    locale?: string,
+    filters?: SpecialDateFilters,
+  ): Promise<SpecialDateItem[]> {
+    const loc = locale || this.resolveLocale();
+    const query = new URLSearchParams();
+    query.set("locale", loc);
+    if (filters?.country) query.set("country", filters.country);
+    if (filters?.category) query.set("category", filters.category);
+    if (filters?.q) query.set("q", filters.q);
+    if (filters?.year) query.set("year", String(filters.year));
+    if (filters?.page) query.set("page", String(filters.page));
+    if (filters?.perPage) query.set("per_page", String(filters.perPage));
+
+    const data = await this.request<
+      SpecialDateItem[] | { data?: SpecialDateItem[] }
+    >(`/special-dates?${query.toString()}`, {
+      headers: { "X-Locale": loc, "Accept-Language": loc },
+    });
+    if (Array.isArray(data)) return data;
+    if (data && typeof data === "object" && Array.isArray(data.data)) {
+      return data.data;
+    }
+    return [];
+  }
+
+  async getUpcomingSpecialDates(
+    locale?: string,
+    filters?: Pick<SpecialDateFilters, "country" | "category" | "limit">,
+  ): Promise<SpecialDateItem[]> {
+    const loc = locale || this.resolveLocale();
+    const query = new URLSearchParams();
+    query.set("locale", loc);
+    if (filters?.country) query.set("country", filters.country);
+    if (filters?.category) query.set("category", filters.category);
+    if (filters?.limit) query.set("limit", String(filters.limit));
+
+    const data = await this.request<
+      SpecialDateItem[] | { data?: SpecialDateItem[] }
+    >(`/special-dates/upcoming?${query.toString()}`, {
+      headers: { "X-Locale": loc, "Accept-Language": loc },
+    });
+    if (Array.isArray(data)) return data;
+    if (data && typeof data === "object" && Array.isArray(data.data)) {
+      return data.data;
+    }
+    return [];
+  }
+
+  async getSpecialDateBySlug(
+    slug: string,
+    locale?: string,
+    country?: string,
+  ): Promise<SpecialDateDetail | null> {
+    const loc = locale || this.resolveLocale();
+    const query = new URLSearchParams();
+    query.set("locale", loc);
+    if (country) query.set("country", country);
+
+    try {
+      const data = await this.request<
+        SpecialDateDetail | { data?: SpecialDateDetail }
+      >(`/special-dates/${encodeURIComponent(slug)}?${query.toString()}`, {
+        headers: { "X-Locale": loc, "Accept-Language": loc },
+      });
+      if (data && typeof data === "object" && "data" in data && data.data) {
+        return data.data;
+      }
+      return (data as SpecialDateDetail) || null;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        return null;
+      }
+      return null;
+    }
+  }
+
   async updateReality(input: UpdateRealityInput): Promise<Letter> {
     const payload = {
       reveal_happiness: input.revealHappiness,
@@ -611,6 +768,18 @@ export class HttpApiRepository implements ICapsuleRepository {
       {
         method: "POST",
         body: JSON.stringify(payload),
+      },
+    );
+
+    return this.mapResponseToDomain(data);
+  }
+
+  async updateNote(id: string, note: string | null): Promise<Letter> {
+    const data = await this.request<RawLetterResponse>(
+      `/letters/${encodeURIComponent(id)}/note`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ note_from_today: note }),
       },
     );
 

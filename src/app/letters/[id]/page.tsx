@@ -20,6 +20,8 @@ import {
 import { cn, formatLocaleDate } from "@/lib/utils";
 import { LetterStamp } from "@/components/stamps";
 import { LetterDetailSkeleton } from "@/components/skeletons";
+import { SpecialDateAnswersDisplay } from "@/features/special-dates";
+import { NoteFromTodayCard } from "@/features/capsules";
 
 interface LetterPageProps {
   params: Promise<{ id: string }>;
@@ -124,8 +126,10 @@ export default function LetterDetailPage({ params }: LetterPageProps) {
     return <LetterDetailSkeleton />;
   }
 
+  const isSpecialDateLetter = Boolean(letter.specialDate);
   const isLocked = letter.status === "pending";
   const isDeliveredNotRevealed =
+    !isSpecialDateLetter &&
     (letter.status === "delivered" || letter.status === "opened") &&
     (letter.revealHappiness == null || !letter.isWaxBroken);
 
@@ -620,8 +624,18 @@ export default function LetterDetailPage({ params }: LetterPageProps) {
           </div>
         </div>
       )}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-8 space-y-6">
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-8 items-start",
+          !isSpecialDateLetter && "lg:grid-cols-12",
+        )}
+      >
+        <div
+          className={cn(
+            "space-y-6",
+            isSpecialDateLetter ? "max-w-4xl mx-auto w-full" : "lg:col-span-8",
+          )}
+        >
           <div className="paper-sheet rounded-xs p-6 sm:p-10 space-y-6 border border-crease">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-crease pb-4 text-xs font-letter">
               <div className="space-y-4">
@@ -695,7 +709,7 @@ export default function LetterDetailPage({ params }: LetterPageProps) {
             </div>
           </div>
 
-          {predictions.length > 0 && (
+          {!isSpecialDateLetter && predictions.length > 0 && (
             <div className="archival-folder rounded-xs p-6 sm:p-8 space-y-5 border border-manila-border">
               <div className="border-b border-manila-border pb-3">
                 <h2 className="font-serif-editorial text-xl font-semibold text-foreground">
@@ -759,162 +773,177 @@ export default function LetterDetailPage({ params }: LetterPageProps) {
               </div>
             </div>
           )}
+
+          {letter.promptAnswers && letter.promptAnswers.length > 0 && (
+            <SpecialDateAnswersDisplay
+              specialDate={letter.specialDate}
+              promptAnswers={letter.promptAnswers}
+            />
+          )}
+
+          <NoteFromTodayCard
+            key={letter.id}
+            letter={letter}
+            onSaved={setLocalLetter}
+          />
         </div>
 
-        <div className="lg:col-span-4 space-y-6">
-          <div className="paper-sheet rounded-xs p-6 space-y-4 text-center border border-crease">
-            <div className="border-b border-crease pb-2.5">
-              <h3 className="font-serif-editorial text-lg font-semibold text-foreground">
-                {t("reveal.accuracyScore")}
-              </h3>
+        {!isSpecialDateLetter && (
+          <div className="lg:col-span-4 space-y-6">
+            <div className="paper-sheet rounded-xs p-6 space-y-4 text-center border border-crease">
+              <div className="border-b border-crease pb-2.5">
+                <h3 className="font-serif-editorial text-lg font-semibold text-foreground">
+                  {t("reveal.accuracyScore")}
+                </h3>
+              </div>
+
+              {predictions.length > 0 ? (
+                <>
+                  <div className="relative w-32 h-32 mx-auto flex items-center justify-center my-2">
+                    <div
+                      className="radial-progress text-ink font-letter text-2xl font-bold"
+                      style={{
+                        ["--value" as string]: accuracyPct,
+                        ["--size" as string]: "8rem",
+                        ["--thickness" as string]: "8px",
+                      }}
+                      role="progressbar"
+                      aria-valuenow={accuracyPct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                    >
+                      {accuracyPct}%
+                    </div>
+                  </div>
+
+                  <div className="space-y-1 text-xs font-letter">
+                    <p className="font-semibold text-foreground">
+                      {t("reveal.accuracySummary", {
+                        matched: matchedCount,
+                        total: totalCount,
+                        percent: accuracyPct,
+                      })}
+                    </p>
+                    <p className="text-foreground-muted leading-relaxed max-w-xs mx-auto">
+                      {accuracyPct >= 70
+                        ? t("reveal.accuracyHigh")
+                        : accuracyPct >= 40
+                          ? t("reveal.accuracyMedium")
+                          : t("reveal.accuracyLow")}
+                    </p>
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs font-letter text-foreground-muted py-3">
+                  {t("reveal.noPredictions")}
+                </p>
+              )}
             </div>
 
-            {predictions.length > 0 ? (
-              <>
-                <div className="relative w-32 h-32 mx-auto flex items-center justify-center my-2">
-                  <div
-                    className="radial-progress text-ink font-letter text-2xl font-bold"
-                    style={{
-                      ["--value" as string]: accuracyPct,
-                      ["--size" as string]: "8rem",
-                      ["--thickness" as string]: "8px",
-                    }}
-                    role="progressbar"
-                    aria-valuenow={accuracyPct}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                  >
-                    {accuracyPct}%
+            <div className="archival-folder rounded-xs p-6 space-y-5 border border-manila-border">
+              <div className="border-b border-manila-border pb-2.5">
+                <h3 className="font-serif-editorial text-lg font-semibold text-foreground">
+                  {t("reveal.emotionalEvolution")}
+                </h3>
+                <p className="text-[10px] font-letter text-foreground-muted uppercase tracking-wider mt-0.5">
+                  {t("reveal.emotionalShiftDesc")}
+                </p>
+              </div>
+
+              <div className="space-y-4 font-letter text-xs">
+                <div className="paper-sheet p-3 rounded-xs border border-crease space-y-1.5">
+                  <div className="flex justify-between items-center">
+                    <span className="font-semibold text-foreground">
+                      {t("common.happiness")}
+                    </span>
+                    {hapShift > 0 ? (
+                      <span className="text-[10px] font-semibold text-ink">
+                        +{hapShift} {t("reveal.growth")}
+                      </span>
+                    ) : hapShift < 0 ? (
+                      <span className="text-[10px] font-semibold text-wax">
+                        {hapShift} {t("reveal.decline")}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-foreground-muted">
+                        {t("reveal.steady")}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex justify-between text-[11px] text-foreground-muted">
+                    <span>
+                      {t("reveal.past")} <strong>{pastHappiness}</strong>
+                    </span>
+                    <span>&rarr;</span>
+                    <span>
+                      {t("reveal.today")} <strong>{currHappiness}</strong>
+                    </span>
                   </div>
                 </div>
 
-                <div className="space-y-1 text-xs font-letter">
-                  <p className="font-semibold text-foreground">
-                    {t("reveal.accuracySummary", {
-                      matched: matchedCount,
-                      total: totalCount,
-                      percent: accuracyPct,
-                    })}
-                  </p>
-                  <p className="text-foreground-muted leading-relaxed max-w-xs mx-auto">
-                    {accuracyPct >= 70
-                      ? t("reveal.accuracyHigh")
-                      : accuracyPct >= 40
-                        ? t("reveal.accuracyMedium")
-                        : t("reveal.accuracyLow")}
-                  </p>
+                <div className="paper-sheet p-3 rounded-xs border border-crease space-y-1.5">
+                  <div className="flex justify-between items-center">
+                    <span className="font-semibold text-foreground">
+                      {t("common.anxiety")}
+                    </span>
+                    {anxShift < 0 ? (
+                      <span className="text-[10px] font-semibold text-ink">
+                        {anxShift} {t("reveal.calmer")}
+                      </span>
+                    ) : anxShift > 0 ? (
+                      <span className="text-[10px] font-semibold text-wax">
+                        +{anxShift} {t("reveal.stress")}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-foreground-muted">
+                        {t("reveal.steady")}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex justify-between text-[11px] text-foreground-muted">
+                    <span>
+                      {t("reveal.past")} <strong>{pastAnxiety}</strong>
+                    </span>
+                    <span>&rarr;</span>
+                    <span>
+                      {t("reveal.today")} <strong>{currAnxiety}</strong>
+                    </span>
+                  </div>
                 </div>
-              </>
-            ) : (
-              <p className="text-xs font-letter text-foreground-muted py-3">
-                {t("reveal.noPredictions")}
-              </p>
-            )}
-          </div>
 
-          <div className="archival-folder rounded-xs p-6 space-y-5 border border-manila-border">
-            <div className="border-b border-manila-border pb-2.5">
-              <h3 className="font-serif-editorial text-lg font-semibold text-foreground">
-                {t("reveal.emotionalEvolution")}
-              </h3>
-              <p className="text-[10px] font-letter text-foreground-muted uppercase tracking-wider mt-0.5">
-                {t("reveal.emotionalShiftDesc")}
-              </p>
-            </div>
-
-            <div className="space-y-4 font-letter text-xs">
-              <div className="paper-sheet p-3 rounded-xs border border-crease space-y-1.5">
-                <div className="flex justify-between items-center">
-                  <span className="font-semibold text-foreground">
-                    {t("common.happiness")}
-                  </span>
-                  {hapShift > 0 ? (
-                    <span className="text-[10px] font-semibold text-ink">
-                      +{hapShift} {t("reveal.growth")}
+                <div className="paper-sheet p-3 rounded-xs border border-crease space-y-1.5">
+                  <div className="flex justify-between items-center">
+                    <span className="font-semibold text-foreground">
+                      {t("common.motivation")}
                     </span>
-                  ) : hapShift < 0 ? (
-                    <span className="text-[10px] font-semibold text-wax">
-                      {hapShift} {t("reveal.decline")}
+                    {motShift > 0 ? (
+                      <span className="text-[10px] font-semibold text-ink">
+                        +{motShift} {t("reveal.inspired")}
+                      </span>
+                    ) : motShift < 0 ? (
+                      <span className="text-[10px] font-semibold text-wax">
+                        {motShift} {t("reveal.decline")}
+                      </span>
+                    ) : (
+                      <span className="text-[10px] text-foreground-muted">
+                        {t("reveal.steady")}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex justify-between text-[11px] text-foreground-muted">
+                    <span>
+                      {t("reveal.past")} <strong>{pastMotivation}</strong>
                     </span>
-                  ) : (
-                    <span className="text-[10px] text-foreground-muted">
-                      {t("reveal.steady")}
+                    <span>&rarr;</span>
+                    <span>
+                      {t("reveal.today")} <strong>{currMotivation}</strong>
                     </span>
-                  )}
-                </div>
-                <div className="flex justify-between text-[11px] text-foreground-muted">
-                  <span>
-                    {t("reveal.past")} <strong>{pastHappiness}</strong>
-                  </span>
-                  <span>&rarr;</span>
-                  <span>
-                    {t("reveal.today")} <strong>{currHappiness}</strong>
-                  </span>
-                </div>
-              </div>
-
-              <div className="paper-sheet p-3 rounded-xs border border-crease space-y-1.5">
-                <div className="flex justify-between items-center">
-                  <span className="font-semibold text-foreground">
-                    {t("common.anxiety")}
-                  </span>
-                  {anxShift < 0 ? (
-                    <span className="text-[10px] font-semibold text-ink">
-                      {anxShift} {t("reveal.calmer")}
-                    </span>
-                  ) : anxShift > 0 ? (
-                    <span className="text-[10px] font-semibold text-wax">
-                      +{anxShift} {t("reveal.stress")}
-                    </span>
-                  ) : (
-                    <span className="text-[10px] text-foreground-muted">
-                      {t("reveal.steady")}
-                    </span>
-                  )}
-                </div>
-                <div className="flex justify-between text-[11px] text-foreground-muted">
-                  <span>
-                    {t("reveal.past")} <strong>{pastAnxiety}</strong>
-                  </span>
-                  <span>&rarr;</span>
-                  <span>
-                    {t("reveal.today")} <strong>{currAnxiety}</strong>
-                  </span>
-                </div>
-              </div>
-
-              <div className="paper-sheet p-3 rounded-xs border border-crease space-y-1.5">
-                <div className="flex justify-between items-center">
-                  <span className="font-semibold text-foreground">
-                    {t("common.motivation")}
-                  </span>
-                  {motShift > 0 ? (
-                    <span className="text-[10px] font-semibold text-ink">
-                      +{motShift} {t("reveal.inspired")}
-                    </span>
-                  ) : motShift < 0 ? (
-                    <span className="text-[10px] font-semibold text-wax">
-                      {motShift} {t("reveal.decline")}
-                    </span>
-                  ) : (
-                    <span className="text-[10px] text-foreground-muted">
-                      {t("reveal.steady")}
-                    </span>
-                  )}
-                </div>
-                <div className="flex justify-between text-[11px] text-foreground-muted">
-                  <span>
-                    {t("reveal.past")} <strong>{pastMotivation}</strong>
-                  </span>
-                  <span>&rarr;</span>
-                  <span>
-                    {t("reveal.today")} <strong>{currMotivation}</strong>
-                  </span>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
