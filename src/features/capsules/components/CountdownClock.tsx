@@ -74,7 +74,8 @@ export function CountdownClock({
   const minutes = Math.floor((totalSeconds % 3600) / 60);
   const seconds = totalSeconds % 60;
 
-  const isCompleted = diff <= 0;
+  const isCompleted = isMounted ? diff <= 0 : false;
+  const displayedProgress = isMounted ? progressPercent : 0;
 
   const format2 = (n: number) => String(n).padStart(2, "0");
 
@@ -95,7 +96,7 @@ export function CountdownClock({
 
         <div className="flex items-center gap-1.5 text-foreground-muted text-[11px]">
           <Calendar size={13} />
-          <span>
+          <span suppressHydrationWarning>
             {formatLocaleDate(scheduledAt, locale, {
               year: "numeric",
               month: "long",
@@ -149,7 +150,7 @@ export function CountdownClock({
 
         <div
           role="progressbar"
-          aria-valuenow={Math.round(progressPercent)}
+          aria-valuenow={Math.round(displayedProgress)}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-label={t("reveal.voyageElapsed")}
@@ -157,16 +158,14 @@ export function CountdownClock({
         >
           <div
             className="h-full bg-wax transition-[width] duration-300"
-            style={{ width: `${progressPercent}%` }}
+            style={{ width: `${displayedProgress}%` }}
           />
         </div>
       </div>
 
       <div className="p-3 rounded border border-crease bg-parchment/80 flex items-start gap-2.5 font-letter text-[11px] text-foreground-muted">
         <Lock size={14} className="text-ink shrink-0 mt-0.5" />
-        <p className="leading-relaxed">
-          {t("reveal.encryptedAtRest")}
-        </p>
+        <p className="leading-relaxed">{t("reveal.encryptedAtRest")}</p>
       </div>
     </div>
   );

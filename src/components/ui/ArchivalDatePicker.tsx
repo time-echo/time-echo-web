@@ -310,7 +310,9 @@ export function ArchivalDatePicker({
           className,
         )}
       >
-        <span className="truncate">{displayFormatted}</span>
+        <span suppressHydrationWarning className="truncate">
+          {displayFormatted}
+        </span>
         <CalendarIcon
           size={14}
           className="text-foreground-muted shrink-0 ml-2"

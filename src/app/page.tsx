@@ -409,7 +409,10 @@ export default function HomePage() {
               <h2 className="font-serif-editorial text-2xl text-foreground font-semibold">
                 {t("landing.writeLetterToFuture")}
               </h2>
-              <span className="postmark-stamp text-xs py-0.5 px-2.5 inline-block mt-2">
+              <span
+                suppressHydrationWarning
+                className="postmark-stamp text-xs py-0.5 px-2.5 inline-block mt-2"
+              >
                 {currentDateFormatted}
               </span>
               {!selectedStampId && (

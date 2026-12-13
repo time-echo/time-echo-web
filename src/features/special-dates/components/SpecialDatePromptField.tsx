@@ -6,7 +6,10 @@ import { cn } from "@/lib/utils";
 import { useTimeEcho } from "@/lib/context/TimeEchoContext";
 import { Slider } from "@/components/ui/Slider";
 import { SpecialDatePrompt } from "@/types/timeecho";
-import { PromptAnswerDraftValue } from "../utils/promptAnswers";
+import {
+  getDefaultScaleValue,
+  PromptAnswerDraftValue,
+} from "../utils/promptAnswers";
 
 export interface SpecialDatePromptFieldProps {
   prompt: SpecialDatePrompt;
@@ -161,7 +164,7 @@ export function SpecialDatePromptField({
         const min = prompt.config.min ?? 1;
         const max = prompt.config.max ?? 5;
         const numericVal =
-          typeof value === "number" ? value : Math.ceil((min + max) / 2);
+          typeof value === "number" ? value : getDefaultScaleValue(prompt);
 
         return (
           <div className="paper-sheet rounded-xs px-3 py-2.5 border border-crease space-y-1">

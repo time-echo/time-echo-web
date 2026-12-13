@@ -318,7 +318,10 @@ export default function SpecialDateLandingPage({
                     title: specialDate.title,
                   })}
                 </h2>
-                <span className="postmark-stamp text-xs py-0.5 px-2.5 inline-block mt-2">
+                <span
+                  suppressHydrationWarning
+                  className="postmark-stamp text-xs py-0.5 px-2.5 inline-block mt-2"
+                >
                   {currentDateFormatted}
                 </span>
                 {!selectedStampId && (

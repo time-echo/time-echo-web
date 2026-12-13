@@ -6,3 +6,4 @@ export * from "./components/SpecialDatePromptField";
 export * from "./components/SpecialDatePromptComposer";
 export * from "./components/SpecialDateAnswersDisplay";
 export * from "./components/SpecialDatesSection";
+export * from "./components/SpecialDateSelector";

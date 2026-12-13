@@ -62,11 +62,11 @@ test("getInitialDraftForPrompts initializes defaults without overwriting existin
   });
   assert.equal(drafts.table, "Family");
   assert.deepEqual(drafts.traditions, []);
-  assert.equal(drafts.scale, undefined);
+  assert.equal(drafts.scale, 3);
   assert.equal(drafts.memory, "");
 });
 
-test("buildPromptAnswerSubmissions normalizes all 5 types and skips unanswered prompts", () => {
+test("buildPromptAnswerSubmissions normalizes all 5 types and skips unanswered non-scale prompts", () => {
   const submissions = buildPromptAnswerSubmissions(SAMPLE_PROMPTS, {
     table: "  Mom & Dad  ",
     mood: "warm",
@@ -81,4 +81,14 @@ test("buildPromptAnswerSubmissions normalizes all 5 types and skips unanswered p
     { promptSlug: "traditions", value: ["meal", "notes"] },
     { promptSlug: "scale", value: 4 },
   ]);
+});
+
+test("buildPromptAnswerSubmissions includes default scale value when scale was not modified", () => {
+  const drafts = getInitialDraftForPrompts(SAMPLE_PROMPTS);
+  const submissions = buildPromptAnswerSubmissions(SAMPLE_PROMPTS, drafts);
+
+  assert.deepEqual(submissions, [{ promptSlug: "scale", value: 3 }]);
+
+  const submissionsFromEmpty = buildPromptAnswerSubmissions(SAMPLE_PROMPTS, {});
+  assert.deepEqual(submissionsFromEmpty, [{ promptSlug: "scale", value: 3 }]);
 });

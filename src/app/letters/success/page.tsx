@@ -88,8 +88,8 @@ function SuccessContent() {
 
           <div className="relative max-w-[280px] mx-auto border-2 border-dashed border-ink/30 p-4 rounded-xs font-letter text-[11px] tracking-widest text-ink uppercase select-none space-y-1.5 shadow-3xs bg-ink/5 overflow-hidden text-left">
             <div className="flex justify-between items-center px-1">
-              <span>
-                {t("success.seal")}: {sealDateFormatted}
+              <span suppressHydrationWarning>
+                {`${t("success.seal")}: ${sealDateFormatted}`}
               </span>
             </div>
             <div className="border-t border-dashed border-ink/20 pt-1.5 flex justify-between items-center px-1 font-serif-editorial italic text-xs tracking-normal text-ink">

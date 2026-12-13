@@ -49,6 +49,7 @@ export function SpecialDateIllustration({
   return (
     <span
       aria-hidden="true"
+      suppressHydrationWarning
       className={cn(
         "w-12 h-12 shrink-0 inline-flex items-center justify-center [&>svg]:w-full [&>svg]:h-full",
         className,

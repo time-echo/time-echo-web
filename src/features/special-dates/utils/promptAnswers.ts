@@ -6,6 +6,12 @@ import type {
 export type PromptAnswerDraftValue = string | string[] | number | undefined;
 export type PromptAnswerDraftMap = Record<string, PromptAnswerDraftValue>;
 
+export function getDefaultScaleValue(prompt: SpecialDatePrompt): number {
+  const min = prompt.config.min ?? 1;
+  const max = prompt.config.max ?? 5;
+  return Math.ceil((min + max) / 2);
+}
+
 export function getInitialDraftForPrompts(
   prompts: SpecialDatePrompt[],
   existing: PromptAnswerDraftMap = {},
@@ -16,7 +22,7 @@ export function getInitialDraftForPrompts(
     if (prompt.questionType === "checkbox") {
       next[prompt.slug] = [];
     } else if (prompt.questionType === "scale") {
-      next[prompt.slug] = undefined;
+      next[prompt.slug] = getDefaultScaleValue(prompt);
     } else {
       next[prompt.slug] = "";
     }
@@ -32,6 +38,21 @@ export function buildPromptAnswerSubmissions(
 
   for (const prompt of prompts) {
     const raw = drafts[prompt.slug];
+    if (prompt.questionType === "scale") {
+      const min = prompt.config.min ?? 1;
+      const max = prompt.config.max ?? 5;
+      const num =
+        raw === undefined || raw === null || raw === ""
+          ? getDefaultScaleValue(prompt)
+          : typeof raw === "number"
+            ? raw
+            : Number(raw);
+      if (!Number.isNaN(num) && num >= min && num <= max) {
+        result.push({ promptSlug: prompt.slug, value: num });
+      }
+      continue;
+    }
+
     if (raw === undefined || raw === null) continue;
 
     switch (prompt.questionType) {
@@ -59,15 +80,6 @@ export function buildPromptAnswerSubmissions(
           : filtered;
         if (limited.length > 0) {
           result.push({ promptSlug: prompt.slug, value: limited });
-        }
-        break;
-      }
-      case "scale": {
-        const num = typeof raw === "number" ? raw : Number(raw);
-        const min = prompt.config.min ?? 1;
-        const max = prompt.config.max ?? 5;
-        if (!Number.isNaN(num) && num >= min && num <= max) {
-          result.push({ promptSlug: prompt.slug, value: num });
         }
         break;
       }

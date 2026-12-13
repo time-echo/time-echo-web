@@ -29,6 +29,7 @@ export function CapsuleCard({ capsule, className }: CapsuleCardProps) {
   const isDelivered = capsule.status === "delivered";
   const isOpened = capsule.status === "opened";
   const isArchived = capsule.status === "archived";
+  const isSpecialDateLetter = Boolean(capsule.specialDate);
 
   const scheduledFormatted = formatLocaleDate(capsule.scheduledAt, locale, {
     day: "numeric",
@@ -92,7 +93,11 @@ export function CapsuleCard({ capsule, className }: CapsuleCardProps) {
           {isDelivered && (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border border-wax bg-wax/10 text-wax font-letter text-[11px] font-bold tracking-wider uppercase">
               <span className="w-1.5 h-1.5 rounded-full bg-wax animate-pulse" />
-              <span>{t("dashboard.unlockedSealIntact")}</span>
+              <span>
+                {isSpecialDateLetter
+                  ? t("common.delivered")
+                  : t("dashboard.unlockedSealIntact")}
+              </span>
             </span>
           )}
 
@@ -150,13 +155,17 @@ export function CapsuleCard({ capsule, className }: CapsuleCardProps) {
           href={`/letters/${capsule.id}`}
           className={cn(
             "inline-flex items-center gap-1.5 font-letter text-xs uppercase tracking-wider font-bold transition-all min-h-[44px] py-1",
-            isDelivered
+            isDelivered && !isSpecialDateLetter
               ? "text-wax hover:translate-x-1"
               : "text-ink hover:text-wax hover:translate-x-1",
           )}
         >
           <span>
-            {isDelivered ? t("dashboard.breakSeal") : t("common.inspect")}
+            {isDelivered
+              ? isSpecialDateLetter
+                ? t("dashboard.readLetter")
+                : t("dashboard.breakSeal")
+              : t("common.inspect")}
           </span>
           <ArrowRight size={13} />
         </Link>

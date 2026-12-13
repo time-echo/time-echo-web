@@ -103,6 +103,7 @@ export default function DashboardPage() {
               const daysLeft = getDaysLeft(letter.scheduledAt);
               const isDelivered =
                 letter.status === "delivered" || letter.status === "opened";
+              const isSpecialDateLetter = Boolean(letter.specialDate);
               const hasRevealedReality =
                 letter.status === "opened" || letter.isWaxBroken;
 
@@ -112,7 +113,7 @@ export default function DashboardPage() {
                     className={cn(
                       "absolute -left-[31px] sm:-left-[39px] top-4 w-4 h-4 rounded-full border-2 border-parchment shadow-xs",
                       isDelivered
-                        ? hasRevealedReality
+                        ? isSpecialDateLetter || hasRevealedReality
                           ? "bg-ink"
                           : "bg-amber-600"
                         : "bg-wax",
@@ -132,9 +133,11 @@ export default function DashboardPage() {
                             <span className="inline-flex items-center gap-1">
                               <Unlock size={13} />
                               <span>
-                                {hasRevealedReality
-                                  ? t("dashboard.revealedCompared")
-                                  : t("dashboard.pendingRevelation")}
+                                {isSpecialDateLetter
+                                  ? t("common.delivered")
+                                  : hasRevealedReality
+                                    ? t("dashboard.revealedCompared")
+                                    : t("dashboard.pendingRevelation")}
                               </span>
                             </span>
                           ) : (
@@ -218,7 +221,15 @@ export default function DashboardPage() {
                             <span>{t("dashboard.archive")}</span>
                           </button>
 
-                          {hasRevealedReality ? (
+                          {isSpecialDateLetter ? (
+                            <Link
+                              href={`/letters/${letter.id}`}
+                              className="border border-crease text-foreground hover:bg-manila/60 hover:border-wax/50 rounded-xs px-4 py-1.5 text-xs font-medium uppercase tracking-wider font-letter inline-flex items-center justify-center gap-1.5 min-h-[44px] transition-all active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-wax"
+                            >
+                              <Eye size={14} />
+                              <span>{t("dashboard.readLetter")}</span>
+                            </Link>
+                          ) : hasRevealedReality ? (
                             <Link
                               href={`/letters/${letter.id}`}
                               className="border border-crease text-foreground hover:bg-manila/60 hover:border-wax/50 rounded-xs px-4 py-1.5 text-xs font-medium uppercase tracking-wider font-letter inline-flex items-center justify-center gap-1.5 min-h-[44px] transition-all active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-wax"
@@ -372,6 +383,7 @@ export default function DashboardPage() {
             const daysLeft = getDaysLeft(letter.scheduledAt);
             const isDelivered =
               letter.status === "delivered" || letter.status === "opened";
+            const isSpecialDateLetter = Boolean(letter.specialDate);
             const hasRevealedReality =
               letter.status === "opened" || letter.isWaxBroken;
 
@@ -392,9 +404,11 @@ export default function DashboardPage() {
                         <span className="inline-flex items-center gap-1">
                           <Unlock size={13} />
                           <span>
-                            {hasRevealedReality
-                              ? t("dashboard.revealedCompared")
-                              : t("dashboard.pendingRevelation")}
+                            {isSpecialDateLetter
+                              ? t("common.delivered")
+                              : hasRevealedReality
+                                ? t("dashboard.revealedCompared")
+                                : t("dashboard.pendingRevelation")}
                           </span>
                         </span>
                       ) : (
@@ -487,7 +501,15 @@ export default function DashboardPage() {
                         <span>{t("dashboard.archive")}</span>
                       </button>
 
-                      {hasRevealedReality ? (
+                      {isSpecialDateLetter ? (
+                        <Link
+                          href={`/letters/${letter.id}`}
+                          className="border border-crease text-foreground hover:bg-manila/60 hover:border-wax/50 rounded-xs px-5 min-h-[44px] text-xs font-medium tracking-wider uppercase font-letter inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-wax"
+                        >
+                          <Eye size={14} />
+                          <span>{t("dashboard.readLetter")}</span>
+                        </Link>
+                      ) : hasRevealedReality ? (
                         <Link
                           href={`/letters/${letter.id}`}
                           className="border border-crease text-foreground hover:bg-manila/60 hover:border-wax/50 rounded-xs px-5 min-h-[44px] text-xs font-medium tracking-wider uppercase font-letter inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-wax"
