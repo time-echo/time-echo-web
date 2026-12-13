@@ -14,7 +14,7 @@ export interface NoteFromTodayCardProps {
 
 export function NoteFromTodayCard({ letter, onSaved }: NoteFromTodayCardProps) {
   const { updateLetterNote, t, locale } = useTimeEcho();
-  const savedNote = letter.noteFromToday?.trim() || "";
+  const savedNote = letter.note?.trim() || "";
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(savedNote);
   const [isSaving, setIsSaving] = useState(false);
@@ -22,8 +22,8 @@ export function NoteFromTodayCard({ letter, onSaved }: NoteFromTodayCardProps) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const dateLocale = locale === "en" ? "en-US" : "es-ES";
-  const formattedUpdatedAt = letter.noteFromTodayUpdatedAt
-    ? new Date(letter.noteFromTodayUpdatedAt).toLocaleDateString(dateLocale, {
+  const formattedUpdatedAt = letter.noteUpdatedAt
+    ? new Date(letter.noteUpdatedAt).toLocaleDateString(dateLocale, {
         month: "short",
         day: "numeric",
         year: "numeric",
@@ -55,7 +55,7 @@ export function NoteFromTodayCard({ letter, onSaved }: NoteFromTodayCardProps) {
     setStatusMessage(null);
     try {
       const updated = await updateLetterNote(letter.id, trimmed || null);
-      setDraft(updated.noteFromToday?.trim() || "");
+      setDraft(updated.note?.trim() || "");
       setIsEditing(false);
       setStatusMessage(
         trimmed ? t("noteFromToday.saved") : t("noteFromToday.cleared"),

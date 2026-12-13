@@ -78,8 +78,8 @@ export interface Letter {
   stamp?: LetterStampInfo | null;
   specialDate?: LetterSpecialDateSummary | null;
   promptAnswers?: LetterPromptAnswer[];
-  noteFromToday?: string | null;
-  noteFromTodayUpdatedAt?: string | null;
+  note?: string | null;
+  noteUpdatedAt?: string | null;
 }
 
 export interface UserPreferences {

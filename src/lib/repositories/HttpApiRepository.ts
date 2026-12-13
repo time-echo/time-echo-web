@@ -147,10 +147,9 @@ interface RawLetterResponse {
     answer: PromptAnswerPayload;
     position: number;
   }>;
-  note_from_today?: string | null;
-  noteFromToday?: string | null;
-  note_from_today_updated_at?: string | null;
-  noteFromTodayUpdatedAt?: string | null;
+  note?: string | null;
+  note_updated_at?: string | null;
+  noteUpdatedAt?: string | null;
 }
 
 interface ApiErrorPayload {
@@ -337,9 +336,8 @@ export class HttpApiRepository implements ICapsuleRepository {
       stamp,
       specialDate,
       promptAnswers,
-      noteFromToday: data.noteFromToday ?? data.note_from_today ?? null,
-      noteFromTodayUpdatedAt:
-        data.noteFromTodayUpdatedAt ?? data.note_from_today_updated_at ?? null,
+      note: data.note ?? null,
+      noteUpdatedAt: data.noteUpdatedAt ?? data.note_updated_at ?? null,
     };
   }
 
@@ -779,7 +777,7 @@ export class HttpApiRepository implements ICapsuleRepository {
       `/letters/${encodeURIComponent(id)}`,
       {
         method: "PATCH",
-        body: JSON.stringify({ letter: { note_from_today: note } }),
+        body: JSON.stringify({ letter: { note } }),
       },
     );
 
