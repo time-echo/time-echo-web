@@ -1448,7 +1448,6 @@
     "saved": "Nota guardada en privado.",
     "cleared": "Nota eliminada.",
     "saveError": "No pudimos guardar tu nota. Intenta de nuevo.",
-    "updatedOn": "Agregada el {date}",
     "charCount": "{count} / {max}"
   }
 }

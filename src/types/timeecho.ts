@@ -79,7 +79,6 @@ export interface Letter {
   specialDate?: LetterSpecialDateSummary | null;
   promptAnswers?: LetterPromptAnswer[];
   note?: string | null;
-  noteUpdatedAt?: string | null;
 }
 
 export interface UserPreferences {

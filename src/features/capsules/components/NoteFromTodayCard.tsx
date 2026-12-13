@@ -13,22 +13,13 @@ export interface NoteFromTodayCardProps {
 }
 
 export function NoteFromTodayCard({ letter, onSaved }: NoteFromTodayCardProps) {
-  const { updateLetterNote, t, locale } = useTimeEcho();
+  const { updateLetterNote, t } = useTimeEcho();
   const savedNote = letter.note?.trim() || "";
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(savedNote);
   const [isSaving, setIsSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const dateLocale = locale === "en" ? "en-US" : "es-ES";
-  const formattedUpdatedAt = letter.noteUpdatedAt
-    ? new Date(letter.noteUpdatedAt).toLocaleDateString(dateLocale, {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      })
-    : null;
 
   const showEditor = isEditing || !savedNote;
 
@@ -128,15 +119,10 @@ export function NoteFromTodayCard({ letter, onSaved }: NoteFromTodayCardProps) {
       </div>
 
       {!showEditor && savedNote ? (
-        <div className="paper-sheet rounded-xs p-5 border border-crease space-y-3">
+        <div className="paper-sheet rounded-xs p-5 border border-crease">
           <p className="font-letter text-sm text-foreground/90 whitespace-pre-wrap leading-relaxed">
             {savedNote}
           </p>
-          {formattedUpdatedAt && (
-            <p className="text-[10px] font-letter uppercase tracking-wider text-foreground-muted pt-2 border-t border-crease/60">
-              {t("noteFromToday.updatedOn", { date: formattedUpdatedAt })}
-            </p>
-          )}
         </div>
       ) : (
         <form onSubmit={handleSave} className="space-y-3">

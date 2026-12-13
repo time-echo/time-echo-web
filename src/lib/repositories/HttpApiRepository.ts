@@ -148,8 +148,6 @@ interface RawLetterResponse {
     position: number;
   }>;
   note?: string | null;
-  note_updated_at?: string | null;
-  noteUpdatedAt?: string | null;
 }
 
 interface ApiErrorPayload {
@@ -337,7 +335,6 @@ export class HttpApiRepository implements ICapsuleRepository {
       specialDate,
       promptAnswers,
       note: data.note ?? null,
-      noteUpdatedAt: data.noteUpdatedAt ?? data.note_updated_at ?? null,
     };
   }
 

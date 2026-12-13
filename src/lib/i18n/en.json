@@ -1448,7 +1448,6 @@
     "saved": "Note saved privately.",
     "cleared": "Note removed.",
     "saveError": "Could not save your note. Please try again.",
-    "updatedOn": "Added on {date}",
     "charCount": "{count} / {max}"
   }
 }
