@@ -38,8 +38,8 @@ export default function NewLetterPage() {
   const activeSpecialDate = selectedSpecialDateSlug
     ? (specialDateDetail ?? selectedSpecialDateItem)
     : null;
-  const activePrompts = selectedSpecialDateSlug
-    ? (specialDateDetail?.prompts ?? [])
+  const activeQuestions = selectedSpecialDateSlug
+    ? (specialDateDetail?.questions ?? [])
     : [];
 
   return (
@@ -55,8 +55,8 @@ export default function NewLetterPage() {
       <LetterComposerForm
         key={selectedSpecialDateSlug ?? "standard"}
         specialDate={activeSpecialDate}
-        specialDatePrompts={activePrompts}
-        isLoadingSpecialDatePrompts={
+        specialDateQuestions={activeQuestions}
+        isLoadingSpecialDateQuestions={
           Boolean(selectedSpecialDateSlug) && isLoadingSpecialDateDetail
         }
       />

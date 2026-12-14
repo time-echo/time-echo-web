@@ -2,21 +2,24 @@
 
 import React from "react";
 import { useTimeEcho } from "@/lib/context/TimeEchoContext";
-import { LetterPromptAnswer, LetterSpecialDateSummary } from "@/types/timeecho";
+import {
+  LetterQuestionAnswer,
+  LetterSpecialDateSummary,
+} from "@/types/timeecho";
 import { SpecialDateIllustration } from "./SpecialDateIllustration";
 
 export interface SpecialDateAnswersDisplayProps {
   specialDate?: LetterSpecialDateSummary | null;
-  promptAnswers: LetterPromptAnswer[];
+  questionAnswers: LetterQuestionAnswer[];
 }
 
 export function SpecialDateAnswersDisplay({
   specialDate,
-  promptAnswers,
+  questionAnswers,
 }: SpecialDateAnswersDisplayProps) {
   const { t } = useTimeEcho();
 
-  if (!promptAnswers || promptAnswers.length === 0) return null;
+  if (!questionAnswers || questionAnswers.length === 0) return null;
 
   return (
     <div className="archival-folder rounded-xs p-6 sm:p-8 space-y-5 border border-manila-border">
@@ -48,9 +51,9 @@ export function SpecialDateAnswersDisplay({
       </div>
 
       <div className="space-y-3.5">
-        {promptAnswers.map((item, idx) => (
+        {questionAnswers.map((item, idx) => (
           <div
-            key={item.id || `${item.promptSlug}-${idx}`}
+            key={item.id || `${item.questionSlug}-${idx}`}
             className="paper-sheet rounded-xs border border-crease overflow-hidden"
           >
             <div className="bg-manila/40 px-4 py-2 border-b border-crease flex items-center justify-between gap-2 font-letter">

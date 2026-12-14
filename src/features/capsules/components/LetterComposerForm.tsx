@@ -13,19 +13,19 @@ import {
   Letter,
   PredictionCategory,
   SpecialDateItem,
-  SpecialDatePrompt,
+  SpecialDateQuestion,
 } from "@/types/timeecho";
 import { Calendar, Mail, AlertCircle, Sparkles } from "lucide-react";
 import { cn, formatLocaleDate } from "@/lib/utils";
 import { Stamp, StampPickerModal, useStampCatalog } from "@/components/stamps";
 import {
   SpecialDateIllustration,
-  SpecialDatePromptComposer,
+  SpecialDateQuestionComposer,
   getIllustrationBackdropClass,
-  getInitialDraftForPrompts,
-  buildPromptAnswerSubmissions,
-  PromptAnswerDraftMap,
-  PromptAnswerDraftValue,
+  getInitialDraftForQuestions,
+  buildQuestionAnswerSubmissions,
+  QuestionAnswerDraftMap,
+  QuestionAnswerDraftValue,
 } from "@/features/special-dates";
 import { InspirationPromptLabel } from "./InspirationPromptLabel";
 import { useInspirationCatalog } from "../hooks/useInspirationCatalog";
@@ -37,8 +37,8 @@ export interface LetterComposerFormProps {
   defaultHorizon?: HorizonPreset;
   isAuthenticated?: boolean;
   specialDate?: SpecialDateItem | null;
-  specialDatePrompts?: SpecialDatePrompt[];
-  isLoadingSpecialDatePrompts?: boolean;
+  specialDateQuestions?: SpecialDateQuestion[];
+  isLoadingSpecialDateQuestions?: boolean;
 }
 
 export function LetterComposerForm({
@@ -48,8 +48,8 @@ export function LetterComposerForm({
   defaultHorizon,
   isAuthenticated: propIsAuthenticated,
   specialDate = null,
-  specialDatePrompts = [],
-  isLoadingSpecialDatePrompts = false,
+  specialDateQuestions = [],
+  isLoadingSpecialDateQuestions = false,
 }: LetterComposerFormProps) {
   const router = useRouter();
   const { t, locale } = useTimeEcho();
@@ -102,21 +102,23 @@ export function LetterComposerForm({
     submitLetter,
   } = useLetterComposer(initialComposerValues);
 
-  const [promptDrafts, setPromptDrafts] = useState<PromptAnswerDraftMap>({});
-
-  const effectivePromptDrafts = React.useMemo(
-    () =>
-      specialDatePrompts.length > 0
-        ? getInitialDraftForPrompts(specialDatePrompts, promptDrafts)
-        : promptDrafts,
-    [specialDatePrompts, promptDrafts],
+  const [questionDrafts, setQuestionDrafts] = useState<QuestionAnswerDraftMap>(
+    {},
   );
 
-  const handleChangePromptAnswer = (
-    promptSlug: string,
-    val: PromptAnswerDraftValue,
+  const effectiveQuestionDrafts = React.useMemo(
+    () =>
+      specialDateQuestions.length > 0
+        ? getInitialDraftForQuestions(specialDateQuestions, questionDrafts)
+        : questionDrafts,
+    [specialDateQuestions, questionDrafts],
+  );
+
+  const handleChangeQuestionAnswer = (
+    questionSlug: string,
+    val: QuestionAnswerDraftValue,
   ) => {
-    setPromptDrafts((prev) => ({ ...prev, [promptSlug]: val }));
+    setQuestionDrafts((prev) => ({ ...prev, [questionSlug]: val }));
   };
 
   const searchParams = useSearchParams();
@@ -190,9 +192,9 @@ export function LetterComposerForm({
           ? {
               predictions: [],
               specialDateSlug: specialDate.slug,
-              promptAnswers: buildPromptAnswerSubmissions(
-                specialDatePrompts,
-                effectivePromptDrafts,
+              questionAnswers: buildQuestionAnswerSubmissions(
+                specialDateQuestions,
+                effectiveQuestionDrafts,
               ),
             }
           : undefined,
@@ -200,11 +202,16 @@ export function LetterComposerForm({
       const nonEmptyPredictions = specialDate
         ? 0
         : form.predictions.filter((p) => p.prediction.trim() !== "").length;
+      const hasEmotionalSnapshot =
+        !specialDate &&
+        (form.emotionalSnapshot.happinessLevel !== null ||
+          form.emotionalSnapshot.anxietyLevel !== null ||
+          form.emotionalSnapshot.motivationLevel !== null);
       track("letter_creation_completed", {
         source: "composer",
         has_stamp: Boolean(selectedStampSlug),
         predictions_count: nonEmptyPredictions,
-        has_emotional_snapshot: !specialDate,
+        has_emotional_snapshot: hasEmotionalSnapshot,
         horizon_days: countdownDays,
         is_authenticated: Boolean(isAuthenticated),
         locale,
@@ -384,11 +391,12 @@ export function LetterComposerForm({
                   <p className="text-xs font-letter text-foreground-muted leading-relaxed">
                     {specialDate.description}
                   </p>
-                  {specialDate.promptsCount > 0 && (
+                  {specialDate.questionsCount > 0 && (
                     <p className="text-[11px] font-letter uppercase tracking-wider font-semibold text-wax pt-0.5">
                       {t("specialDates.includedQuestions", {
                         count:
-                          specialDatePrompts.length || specialDate.promptsCount,
+                          specialDateQuestions.length ||
+                          specialDate.questionsCount,
                       })}
                     </p>
                   )}
@@ -601,7 +609,8 @@ export function LetterComposerForm({
 
           <div className="lg:col-span-5 space-y-6">
             {specialDate ? (
-              isLoadingSpecialDatePrompts && specialDatePrompts.length === 0 ? (
+              isLoadingSpecialDateQuestions &&
+              specialDateQuestions.length === 0 ? (
                 <div
                   aria-busy="true"
                   className="archival-folder rounded-xs border border-manila-border border-l-4 border-l-wax p-4 sm:p-5 space-y-3 animate-pulse"
@@ -614,11 +623,11 @@ export function LetterComposerForm({
                   </div>
                 </div>
               ) : (
-                <SpecialDatePromptComposer
+                <SpecialDateQuestionComposer
                   specialDate={specialDate}
-                  prompts={specialDatePrompts}
-                  drafts={effectivePromptDrafts}
-                  onChangeAnswer={handleChangePromptAnswer}
+                  questions={specialDateQuestions}
+                  drafts={effectiveQuestionDrafts}
+                  onChangeAnswer={handleChangeQuestionAnswer}
                 />
               )
             ) : (
@@ -756,20 +765,22 @@ export function LetterComposerForm({
                           className="text-foreground-muted"
                           aria-live="polite"
                         >
-                          {form.emotionalSnapshot.happinessLevel} / 10
+                          {form.emotionalSnapshot.happinessLevel ?? 0} / 10
                         </span>
                       </div>
                       <input
                         type="range"
-                        min={1}
-                        max={10}
-                        value={form.emotionalSnapshot.happinessLevel}
-                        onChange={(e) =>
-                          setEmotionalLevel(
-                            "happinessLevel",
-                            Number(e.target.value),
-                          )
+                        min={
+                          form.emotionalSnapshot.happinessLevel === null ? 0 : 1
                         }
+                        max={10}
+                        value={form.emotionalSnapshot.happinessLevel ?? 0}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          if (val >= 1) {
+                            setEmotionalLevel("happinessLevel", val);
+                          }
+                        }}
                         aria-label={t("letters.emotion_happiness")}
                         className="range range-xs cursor-pointer w-full accent-wax"
                       />
@@ -782,20 +793,22 @@ export function LetterComposerForm({
                           className="text-foreground-muted"
                           aria-live="polite"
                         >
-                          {form.emotionalSnapshot.anxietyLevel} / 10
+                          {form.emotionalSnapshot.anxietyLevel ?? 0} / 10
                         </span>
                       </div>
                       <input
                         type="range"
-                        min={1}
-                        max={10}
-                        value={form.emotionalSnapshot.anxietyLevel}
-                        onChange={(e) =>
-                          setEmotionalLevel(
-                            "anxietyLevel",
-                            Number(e.target.value),
-                          )
+                        min={
+                          form.emotionalSnapshot.anxietyLevel === null ? 0 : 1
                         }
+                        max={10}
+                        value={form.emotionalSnapshot.anxietyLevel ?? 0}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          if (val >= 1) {
+                            setEmotionalLevel("anxietyLevel", val);
+                          }
+                        }}
                         aria-label={t("letters.emotion_anxiety")}
                         className="range range-xs cursor-pointer w-full accent-wax"
                       />
@@ -808,20 +821,24 @@ export function LetterComposerForm({
                           className="text-foreground-muted"
                           aria-live="polite"
                         >
-                          {form.emotionalSnapshot.motivationLevel} / 10
+                          {form.emotionalSnapshot.motivationLevel ?? 0} / 10
                         </span>
                       </div>
                       <input
                         type="range"
-                        min={1}
-                        max={10}
-                        value={form.emotionalSnapshot.motivationLevel}
-                        onChange={(e) =>
-                          setEmotionalLevel(
-                            "motivationLevel",
-                            Number(e.target.value),
-                          )
+                        min={
+                          form.emotionalSnapshot.motivationLevel === null
+                            ? 0
+                            : 1
                         }
+                        max={10}
+                        value={form.emotionalSnapshot.motivationLevel ?? 0}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          if (val >= 1) {
+                            setEmotionalLevel("motivationLevel", val);
+                          }
+                        }}
                         aria-label={t("letters.emotion_motivation")}
                         className="range range-xs cursor-pointer w-full accent-wax"
                       />

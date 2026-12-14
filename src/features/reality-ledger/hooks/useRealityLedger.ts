@@ -147,9 +147,13 @@ export function useRealityLedger(capsule: Letter) {
 
       const payload: UpdateRealityInput = {
         id: capsule.id,
-        revealHappiness,
-        revealAnxiety,
-        revealMotivation,
+        ...(capsule.emotionalSnapshot
+          ? {
+              revealHappiness,
+              revealAnxiety,
+              revealMotivation,
+            }
+          : {}),
         predictions: formattedPredictions,
         openedAt: capsule.openedAt || new Date().toISOString(),
         isWaxBroken: true,
@@ -169,6 +173,7 @@ export function useRealityLedger(capsule: Letter) {
   }, [
     capsule.id,
     capsule.openedAt,
+    capsule.emotionalSnapshot,
     revealHappiness,
     revealAnxiety,
     revealMotivation,

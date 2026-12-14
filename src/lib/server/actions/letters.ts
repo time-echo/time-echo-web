@@ -38,11 +38,15 @@ export async function createLetterAction(
       language: input.language || "es",
       timezone: input.timezone || "UTC",
       stamp_slug: stampSlug,
-      emotional_snapshot_attributes: {
-        happiness_level: input.emotionalSnapshot?.happinessLevel ?? 5,
-        anxiety_level: input.emotionalSnapshot?.anxietyLevel ?? 5,
-        motivation_level: input.emotionalSnapshot?.motivationLevel ?? 5,
-      },
+      ...(input.emotionalSnapshot
+        ? {
+            emotional_snapshot_attributes: {
+              happiness_level: input.emotionalSnapshot.happinessLevel,
+              anxiety_level: input.emotionalSnapshot.anxietyLevel,
+              motivation_level: input.emotionalSnapshot.motivationLevel,
+            },
+          }
+        : {}),
       predictions_attributes:
         input.predictions?.map((p) => ({
           category: p.category,

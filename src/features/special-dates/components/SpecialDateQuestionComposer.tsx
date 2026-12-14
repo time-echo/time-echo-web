@@ -2,30 +2,30 @@
 
 import React from "react";
 import { useTimeEcho } from "@/lib/context/TimeEchoContext";
-import { SpecialDateItem, SpecialDatePrompt } from "@/types/timeecho";
+import { SpecialDateItem, SpecialDateQuestion } from "@/types/timeecho";
 import { SpecialDateIllustration } from "./SpecialDateIllustration";
-import { SpecialDatePromptField } from "./SpecialDatePromptField";
+import { SpecialDateQuestionField } from "./SpecialDateQuestionField";
 import {
-  PromptAnswerDraftMap,
-  PromptAnswerDraftValue,
-} from "../utils/promptAnswers";
+  QuestionAnswerDraftMap,
+  QuestionAnswerDraftValue,
+} from "../utils/questionAnswers";
 
-export interface SpecialDatePromptComposerProps {
+export interface SpecialDateQuestionComposerProps {
   specialDate: SpecialDateItem;
-  prompts: SpecialDatePrompt[];
-  drafts: PromptAnswerDraftMap;
-  onChangeAnswer: (slug: string, value: PromptAnswerDraftValue) => void;
+  questions: SpecialDateQuestion[];
+  drafts: QuestionAnswerDraftMap;
+  onChangeAnswer: (slug: string, value: QuestionAnswerDraftValue) => void;
 }
 
-export function SpecialDatePromptComposer({
+export function SpecialDateQuestionComposer({
   specialDate,
-  prompts,
+  questions,
   drafts,
   onChangeAnswer,
-}: SpecialDatePromptComposerProps) {
+}: SpecialDateQuestionComposerProps) {
   const { t } = useTimeEcho();
 
-  if (prompts.length === 0) return null;
+  if (questions.length === 0) return null;
 
   return (
     <div
@@ -53,13 +53,13 @@ export function SpecialDatePromptComposer({
       </div>
 
       <div className="space-y-3">
-        {prompts.map((prompt, index) => (
-          <SpecialDatePromptField
-            key={prompt.slug}
-            prompt={prompt}
+        {questions.map((question, index) => (
+          <SpecialDateQuestionField
+            key={question.slug}
+            question={question}
             index={index}
-            value={drafts[prompt.slug]}
-            onChange={(val) => onChangeAnswer(prompt.slug, val)}
+            value={drafts[question.slug]}
+            onChange={(val) => onChangeAnswer(question.slug, val)}
           />
         ))}
       </div>

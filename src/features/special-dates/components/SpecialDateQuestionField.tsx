@@ -5,31 +5,28 @@ import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useTimeEcho } from "@/lib/context/TimeEchoContext";
 import { Slider } from "@/components/ui/Slider";
-import { SpecialDatePrompt } from "@/types/timeecho";
-import {
-  getDefaultScaleValue,
-  PromptAnswerDraftValue,
-} from "../utils/promptAnswers";
+import { SpecialDateQuestion } from "@/types/timeecho";
+import { QuestionAnswerDraftValue } from "../utils/questionAnswers";
 
-export interface SpecialDatePromptFieldProps {
-  prompt: SpecialDatePrompt;
+export interface SpecialDateQuestionFieldProps {
+  question: SpecialDateQuestion;
   index: number;
-  value: PromptAnswerDraftValue;
-  onChange: (value: PromptAnswerDraftValue) => void;
+  value: QuestionAnswerDraftValue;
+  onChange: (value: QuestionAnswerDraftValue) => void;
 }
 
-export function SpecialDatePromptField({
-  prompt,
+export function SpecialDateQuestionField({
+  question,
   index,
   value,
   onChange,
-}: SpecialDatePromptFieldProps) {
+}: SpecialDateQuestionFieldProps) {
   const { t } = useTimeEcho();
-  const fieldId = `sd-prompt-${prompt.slug}`;
+  const fieldId = `sd-question-${question.slug}`;
   const indexLabel = String(index + 1).padStart(2, "0");
 
   const renderControl = () => {
-    switch (prompt.questionType) {
+    switch (question.questionType) {
       case "text":
         return (
           <input
@@ -37,8 +34,8 @@ export function SpecialDatePromptField({
             type="text"
             value={typeof value === "string" ? value : ""}
             onChange={(e) => onChange(e.target.value)}
-            maxLength={prompt.config.maxLength || 200}
-            placeholder={prompt.config.placeholder || ""}
+            maxLength={question.config.maxLength || 200}
+            placeholder={question.config.placeholder || ""}
             className="w-full paper-sheet rounded-xs px-3 py-2.5 min-h-[44px] text-base sm:text-xs border border-crease font-letter text-foreground placeholder:text-foreground-muted/70 focus:border-wax focus:outline-none"
           />
         );
@@ -51,7 +48,7 @@ export function SpecialDatePromptField({
             aria-labelledby={`${fieldId}-label`}
             className="grid grid-cols-1 sm:grid-cols-2 gap-2"
           >
-            {prompt.options.map((opt) => {
+            {question.options.map((opt) => {
               const isChecked = selected === opt.value;
               return (
                 <label
@@ -92,7 +89,7 @@ export function SpecialDatePromptField({
 
       case "checkbox": {
         const selectedValues = Array.isArray(value) ? value : [];
-        const maxSelections = prompt.config.maxSelections;
+        const maxSelections = question.config.maxSelections;
         const reachedLimit = Boolean(
           maxSelections && selectedValues.length >= maxSelections,
         );
@@ -117,7 +114,7 @@ export function SpecialDatePromptField({
               aria-labelledby={`${fieldId}-label`}
               className="grid grid-cols-1 sm:grid-cols-2 gap-2"
             >
-              {prompt.options.map((opt) => {
+              {question.options.map((opt) => {
                 const isChecked = selectedValues.includes(opt.value);
                 const isDisabled = !isChecked && reachedLimit;
                 return (
@@ -161,10 +158,9 @@ export function SpecialDatePromptField({
       }
 
       case "scale": {
-        const min = prompt.config.min ?? 1;
-        const max = prompt.config.max ?? 5;
-        const numericVal =
-          typeof value === "number" ? value : getDefaultScaleValue(prompt);
+        const min = question.config.min ?? 1;
+        const max = question.config.max ?? 5;
+        const numericVal = typeof value === "number" ? value : 0;
 
         return (
           <div className="paper-sheet rounded-xs px-3 py-2.5 border border-crease space-y-1">
@@ -176,10 +172,10 @@ export function SpecialDatePromptField({
               label={t("specialDates.types.scale")}
               accentColor="wax"
             />
-            {(prompt.config.minLabel || prompt.config.maxLabel) && (
+            {(question.config.minLabel || question.config.maxLabel) && (
               <div className="flex justify-between items-center text-[10px] font-letter text-foreground-muted pt-0.5">
-                <span>{prompt.config.minLabel || min}</span>
-                <span>{prompt.config.maxLabel || max}</span>
+                <span>{question.config.minLabel || min}</span>
+                <span>{question.config.maxLabel || max}</span>
               </div>
             )}
           </div>
@@ -194,8 +190,8 @@ export function SpecialDatePromptField({
             rows={3}
             value={typeof value === "string" ? value : ""}
             onChange={(e) => onChange(e.target.value)}
-            maxLength={prompt.config.maxLength || 600}
-            placeholder={prompt.config.placeholder || ""}
+            maxLength={question.config.maxLength || 600}
+            placeholder={question.config.placeholder || ""}
             className="w-full paper-sheet rounded-xs p-3 text-base sm:text-xs leading-relaxed border border-crease font-letter text-foreground placeholder:text-foreground-muted/70 focus:border-wax focus:outline-none"
           />
         );
@@ -211,20 +207,20 @@ export function SpecialDatePromptField({
               {indexLabel}.
             </span>
             <span className="text-[10px] font-letter uppercase tracking-wider text-ink bg-manila border border-manila-border rounded-xs px-1.5 py-0.5">
-              {t(`specialDates.types.${prompt.questionType}`)}
+              {t(`specialDates.types.${question.questionType}`)}
             </span>
           </div>
           <label
             id={`${fieldId}-label`}
             htmlFor={
-              prompt.questionType === "text" ||
-              prompt.questionType === "textarea"
+              question.questionType === "text" ||
+              question.questionType === "textarea"
                 ? fieldId
                 : undefined
             }
             className="block font-letter text-xs font-semibold text-foreground leading-relaxed"
           >
-            {prompt.question}
+            {question.question}
           </label>
         </div>
       </div>

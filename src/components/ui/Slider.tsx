@@ -39,8 +39,13 @@ export function Slider({
 
   const ticks = Array.from({ length: max - min + 1 }, (_, i) => min + i);
 
+  const inputMin = value < min ? value : min;
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    onChange(Number(e.target.value));
+    const next = Number(e.target.value);
+    if (next >= min) {
+      onChange(next);
+    }
   };
 
   const isWax = accentColor === "wax";
@@ -89,7 +94,7 @@ export function Slider({
         <input
           id={id}
           type="range"
-          min={min}
+          min={inputMin}
           max={max}
           step={step}
           value={value}

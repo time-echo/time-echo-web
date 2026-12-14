@@ -244,8 +244,8 @@ export function SpecialDateSelector({
                       </span>
                       <span className="block text-[11px] text-foreground-muted truncate">
                         {formatDate(item)} ·{" "}
-                        {t("specialDates.promptsCount", {
-                          count: item.promptsCount,
+                        {t("specialDates.questionsCount", {
+                          count: item.questionsCount,
                         })}
                       </span>
                     </span>

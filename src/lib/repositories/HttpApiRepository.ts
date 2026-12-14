@@ -19,9 +19,9 @@ import {
   SpecialDateDetail,
   SpecialDateFilters,
   LetterSpecialDateSummary,
-  LetterPromptAnswer,
-  PromptAnswerPayload,
-  SpecialDatePromptType,
+  LetterQuestionAnswer,
+  QuestionAnswerPayload,
+  SpecialDateQuestionType,
   SpecialDateCategory,
 } from "@/types/timeecho";
 
@@ -127,24 +127,24 @@ interface RawLetterResponse {
     icon_svg?: string;
     iconSvg?: string;
   } | null;
-  prompt_answers?: Array<{
+  question_answers?: Array<{
     id: string | number;
-    prompt_slug?: string;
-    promptSlug?: string;
+    question_slug?: string;
+    questionSlug?: string;
     question: string;
-    question_type?: SpecialDatePromptType;
-    questionType?: SpecialDatePromptType;
-    answer: PromptAnswerPayload;
+    question_type?: SpecialDateQuestionType;
+    questionType?: SpecialDateQuestionType;
+    answer: QuestionAnswerPayload;
     position: number;
   }>;
-  promptAnswers?: Array<{
+  questionAnswers?: Array<{
     id: string | number;
-    prompt_slug?: string;
-    promptSlug?: string;
+    question_slug?: string;
+    questionSlug?: string;
     question: string;
-    question_type?: SpecialDatePromptType;
-    questionType?: SpecialDatePromptType;
-    answer: PromptAnswerPayload;
+    question_type?: SpecialDateQuestionType;
+    questionType?: SpecialDateQuestionType;
+    answer: QuestionAnswerPayload;
     position: number;
   }>;
   note?: string | null;
@@ -266,7 +266,8 @@ export class HttpApiRepository implements ICapsuleRepository {
         : data.is_wax_broken !== undefined
           ? Boolean(data.is_wax_broken)
           : Boolean(
-              (data.openedAt || data.opened_at) && revealHappiness != null,
+              (data.openedAt || data.opened_at) &&
+              (!emotionalSnapshot || revealHappiness != null),
             );
 
     const rawStamp = data.stamp;
@@ -298,15 +299,18 @@ export class HttpApiRepository implements ICapsuleRepository {
         }
       : null;
 
-    const rawPromptAnswers = data.promptAnswers ?? data.prompt_answers ?? [];
-    const promptAnswers: LetterPromptAnswer[] = rawPromptAnswers.map((pa) => ({
-      id: String(pa.id),
-      promptSlug: pa.promptSlug || pa.prompt_slug || "",
-      question: pa.question,
-      questionType: pa.questionType || pa.question_type || "textarea",
-      answer: pa.answer,
-      position: pa.position,
-    }));
+    const rawQuestionAnswers =
+      data.questionAnswers ?? data.question_answers ?? [];
+    const questionAnswers: LetterQuestionAnswer[] = rawQuestionAnswers.map(
+      (qa) => ({
+        id: String(qa.id),
+        questionSlug: qa.questionSlug || qa.question_slug || "",
+        question: qa.question,
+        questionType: qa.questionType || qa.question_type || "textarea",
+        answer: qa.answer,
+        position: qa.position,
+      }),
+    );
 
     return {
       id: String(data.id),
@@ -333,7 +337,7 @@ export class HttpApiRepository implements ICapsuleRepository {
       stampId,
       stamp,
       specialDate,
-      promptAnswers,
+      questionAnswers,
       note: data.note ?? null,
     };
   }
@@ -465,20 +469,24 @@ export class HttpApiRepository implements ICapsuleRepository {
             : "UTC"),
         stamp_slug: stampSlug,
         special_date_slug: input.specialDateSlug || undefined,
-        emotional_snapshot_attributes: {
-          happiness_level: input.emotionalSnapshot.happinessLevel,
-          anxiety_level: input.emotionalSnapshot.anxietyLevel,
-          motivation_level: input.emotionalSnapshot.motivationLevel,
-        },
+        ...(input.emotionalSnapshot
+          ? {
+              emotional_snapshot_attributes: {
+                happiness_level: input.emotionalSnapshot.happinessLevel,
+                anxiety_level: input.emotionalSnapshot.anxietyLevel,
+                motivation_level: input.emotionalSnapshot.motivationLevel,
+              },
+            }
+          : {}),
         predictions_attributes: input.predictions.map((p) => ({
           category: p.category,
           prediction: p.prediction,
         })),
-        ...(input.promptAnswers && input.promptAnswers.length > 0
+        ...(input.questionAnswers && input.questionAnswers.length > 0
           ? {
-              prompt_answers_attributes: input.promptAnswers.map((pa) => ({
-                prompt_slug: pa.promptSlug,
-                value: pa.value,
+              question_answers_attributes: input.questionAnswers.map((qa) => ({
+                question_slug: qa.questionSlug,
+                value: qa.value,
               })),
             }
           : {}),

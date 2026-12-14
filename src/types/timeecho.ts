@@ -77,7 +77,7 @@ export interface Letter {
   stampId?: string | null;
   stamp?: LetterStampInfo | null;
   specialDate?: LetterSpecialDateSummary | null;
-  promptAnswers?: LetterPromptAnswer[];
+  questionAnswers?: LetterQuestionAnswer[];
   note?: string | null;
 }
 
@@ -106,17 +106,17 @@ export interface CreateLetterInput {
   language?: SupportedLanguage;
   stampId?: string | null;
   stamp_slug?: string | null;
-  emotionalSnapshot: {
+  emotionalSnapshot?: {
     happinessLevel: number;
     anxietyLevel: number;
     motivationLevel: number;
-  };
+  } | null;
   predictions: Array<{
     category: PredictionCategory;
     prediction: string;
   }>;
   specialDateSlug?: string | null;
-  promptAnswers?: LetterPromptAnswerSubmission[];
+  questionAnswers?: LetterQuestionAnswerSubmission[];
 }
 
 export interface UpdateRealityPredictionInput {
@@ -230,15 +230,15 @@ export interface InspirationFilters {
 export type SpecialDateCategory =
   "celebration" | "family" | "seasonal" | "cultural" | "milestone";
 
-export type SpecialDatePromptType =
+export type SpecialDateQuestionType =
   "text" | "textarea" | "radio" | "checkbox" | "scale";
 
-export interface SpecialDatePromptOption {
+export interface SpecialDateQuestionOption {
   value: string;
   label: string;
 }
 
-export interface SpecialDatePromptConfig {
+export interface SpecialDateQuestionConfig {
   placeholder?: string;
   maxLength?: number;
   maxSelections?: number;
@@ -248,12 +248,12 @@ export interface SpecialDatePromptConfig {
   maxLabel?: string;
 }
 
-export interface SpecialDatePrompt {
+export interface SpecialDateQuestion {
   slug: string;
   question: string;
-  questionType: SpecialDatePromptType;
-  options: SpecialDatePromptOption[];
-  config: SpecialDatePromptConfig;
+  questionType: SpecialDateQuestionType;
+  options: SpecialDateQuestionOption[];
+  config: SpecialDateQuestionConfig;
   position: number;
 }
 
@@ -269,13 +269,13 @@ export interface SpecialDateItem {
   defaultDay: number | null;
   occurrenceDate: string | null;
   daysUntil: number | null;
-  promptsCount: number;
+  questionsCount: number;
   position: number;
-  prompts?: SpecialDatePrompt[];
+  questions?: SpecialDateQuestion[];
 }
 
 export interface SpecialDateDetail extends SpecialDateItem {
-  prompts: SpecialDatePrompt[];
+  questions: SpecialDateQuestion[];
 }
 
 export interface SpecialDateFilters {
@@ -295,7 +295,7 @@ export interface LetterSpecialDateSummary {
   iconSvg: string;
 }
 
-export type PromptAnswerPayload =
+export type QuestionAnswerPayload =
   | { text: string }
   | { value: string; label: string }
   | { values: string[]; labels: string[] }
@@ -307,16 +307,16 @@ export type PromptAnswerPayload =
       maxLabel?: string;
     };
 
-export interface LetterPromptAnswer {
+export interface LetterQuestionAnswer {
   id: string;
-  promptSlug: string;
+  questionSlug: string;
   question: string;
-  questionType: SpecialDatePromptType;
-  answer: PromptAnswerPayload;
+  questionType: SpecialDateQuestionType;
+  answer: QuestionAnswerPayload;
   position: number;
 }
 
-export interface LetterPromptAnswerSubmission {
-  promptSlug: string;
+export interface LetterQuestionAnswerSubmission {
+  questionSlug: string;
   value: string | string[] | number;
 }

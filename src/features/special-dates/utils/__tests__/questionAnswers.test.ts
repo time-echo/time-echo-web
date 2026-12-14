@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildPromptAnswerSubmissions,
-  getInitialDraftForPrompts,
-} from "../promptAnswers";
-import type { SpecialDatePrompt } from "@/types/timeecho";
+  buildQuestionAnswerSubmissions,
+  getInitialDraftForQuestions,
+} from "../questionAnswers";
+import type { SpecialDateQuestion } from "@/types/timeecho";
 
-const SAMPLE_PROMPTS: SpecialDatePrompt[] = [
+const SAMPLE_QUESTIONS: SpecialDateQuestion[] = [
   {
     slug: "table",
     question: "Who is around your table?",
@@ -56,18 +56,18 @@ const SAMPLE_PROMPTS: SpecialDatePrompt[] = [
   },
 ];
 
-test("getInitialDraftForPrompts initializes defaults without overwriting existing values", () => {
-  const drafts = getInitialDraftForPrompts(SAMPLE_PROMPTS, {
+test("getInitialDraftForQuestions initializes defaults without overwriting existing values", () => {
+  const drafts = getInitialDraftForQuestions(SAMPLE_QUESTIONS, {
     table: "Family",
   });
   assert.equal(drafts.table, "Family");
   assert.deepEqual(drafts.traditions, []);
-  assert.equal(drafts.scale, 3);
+  assert.equal(drafts.scale, undefined);
   assert.equal(drafts.memory, "");
 });
 
-test("buildPromptAnswerSubmissions normalizes all 5 types and skips unanswered non-scale prompts", () => {
-  const submissions = buildPromptAnswerSubmissions(SAMPLE_PROMPTS, {
+test("buildQuestionAnswerSubmissions normalizes all 5 types and skips unanswered questions", () => {
+  const submissions = buildQuestionAnswerSubmissions(SAMPLE_QUESTIONS, {
     table: "  Mom & Dad  ",
     mood: "warm",
     traditions: ["meal", "notes", "morning", "invalid"],
@@ -76,19 +76,22 @@ test("buildPromptAnswerSubmissions normalizes all 5 types and skips unanswered n
   });
 
   assert.deepEqual(submissions, [
-    { promptSlug: "table", value: "Mom & Dad" },
-    { promptSlug: "mood", value: "warm" },
-    { promptSlug: "traditions", value: ["meal", "notes"] },
-    { promptSlug: "scale", value: 4 },
+    { questionSlug: "table", value: "Mom & Dad" },
+    { questionSlug: "mood", value: "warm" },
+    { questionSlug: "traditions", value: ["meal", "notes"] },
+    { questionSlug: "scale", value: 4 },
   ]);
 });
 
-test("buildPromptAnswerSubmissions includes default scale value when scale was not modified", () => {
-  const drafts = getInitialDraftForPrompts(SAMPLE_PROMPTS);
-  const submissions = buildPromptAnswerSubmissions(SAMPLE_PROMPTS, drafts);
+test("buildQuestionAnswerSubmissions skips scale question when not modified", () => {
+  const drafts = getInitialDraftForQuestions(SAMPLE_QUESTIONS);
+  const submissions = buildQuestionAnswerSubmissions(SAMPLE_QUESTIONS, drafts);
 
-  assert.deepEqual(submissions, [{ promptSlug: "scale", value: 3 }]);
+  assert.deepEqual(submissions, []);
 
-  const submissionsFromEmpty = buildPromptAnswerSubmissions(SAMPLE_PROMPTS, {});
-  assert.deepEqual(submissionsFromEmpty, [{ promptSlug: "scale", value: 3 }]);
+  const submissionsFromEmpty = buildQuestionAnswerSubmissions(
+    SAMPLE_QUESTIONS,
+    {},
+  );
+  assert.deepEqual(submissionsFromEmpty, []);
 });
