@@ -61,6 +61,100 @@ function getLocaleSnapshot(): SupportedLanguage {
   return "es";
 }
 
+const LAST_CREATED_LETTER_KEY = "timeecho_last_created_letter";
+const lastCreatedLetterListeners = new Set<() => void>();
+let lastCreatedLetterInitialized = false;
+let lastCreatedLetterCacheValue: Letter | null = null;
+
+function subscribeLastCreatedLetter(callback: () => void) {
+  lastCreatedLetterListeners.add(callback);
+  return () => {
+    lastCreatedLetterListeners.delete(callback);
+  };
+}
+
+function getLastCreatedLetterSnapshot(): Letter | null {
+  if (typeof window === "undefined") return null;
+  if (!lastCreatedLetterInitialized) {
+    lastCreatedLetterInitialized = true;
+    try {
+      const raw = window.sessionStorage.getItem(LAST_CREATED_LETTER_KEY);
+      if (raw) {
+        lastCreatedLetterCacheValue = JSON.parse(raw) as Letter;
+      }
+    } catch {}
+  }
+  return lastCreatedLetterCacheValue;
+}
+
+function getLastCreatedLetterServerSnapshot(): Letter | null {
+  return null;
+}
+
+function writeLastCreatedLetter(letter: Letter | null) {
+  lastCreatedLetterInitialized = true;
+  lastCreatedLetterCacheValue = letter;
+  if (typeof window !== "undefined") {
+    try {
+      if (letter) {
+        window.sessionStorage.setItem(
+          LAST_CREATED_LETTER_KEY,
+          JSON.stringify(letter),
+        );
+      } else {
+        window.sessionStorage.removeItem(LAST_CREATED_LETTER_KEY);
+      }
+    } catch {}
+  }
+  lastCreatedLetterListeners.forEach((listener) => listener());
+}
+
+const UNLOCKED_STAMPS_KEY = "timeecho_unlocked_stamps";
+const unlockedStampsListeners = new Set<() => void>();
+let unlockedStampsInitialized = false;
+let unlockedStampsCacheValue: string[] = INITIAL_UNLOCKED_STAMP_IDS;
+
+function subscribeUnlockedStamps(callback: () => void) {
+  unlockedStampsListeners.add(callback);
+  return () => {
+    unlockedStampsListeners.delete(callback);
+  };
+}
+
+function getUnlockedStampsSnapshot(): string[] {
+  if (typeof window === "undefined") return INITIAL_UNLOCKED_STAMP_IDS;
+  if (!unlockedStampsInitialized) {
+    unlockedStampsInitialized = true;
+    try {
+      const saved = window.localStorage.getItem(UNLOCKED_STAMPS_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          unlockedStampsCacheValue = parsed;
+        }
+      }
+    } catch {}
+  }
+  return unlockedStampsCacheValue;
+}
+
+function getUnlockedStampsServerSnapshot(): string[] {
+  return INITIAL_UNLOCKED_STAMP_IDS;
+}
+
+function addUnlockedStamp(id: string) {
+  const current = getUnlockedStampsSnapshot();
+  if (current.includes(id)) return;
+  const next = [...current, id];
+  unlockedStampsCacheValue = next;
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(UNLOCKED_STAMPS_KEY, JSON.stringify(next));
+    } catch {}
+  }
+  unlockedStampsListeners.forEach((listener) => listener());
+}
+
 interface TimeEchoContextValue {
   capsules: Letter[];
   isLoading: boolean;
@@ -75,6 +169,7 @@ interface TimeEchoContextValue {
   setLastCreatedLetter: (letter: Letter | null) => void;
   createCapsule: (input: CreateLetterInput) => Promise<Letter>;
   updateReality: (input: UpdateRealityInput) => Promise<Letter>;
+  updateLetterNote: (id: string, note: string | null) => Promise<Letter>;
   archiveCapsule: (id: string) => Promise<Letter>;
   restoreCapsule: (id: string) => Promise<Letter>;
   deleteCapsule: (id: string) => Promise<void>;
@@ -116,17 +211,14 @@ export function TimeEchoProvider({
   );
 
   const [capsules, setCapsules] = useState<Letter[]>([]);
-  const [lastCreatedLetter, setLastCreatedLetter] = useState<Letter | null>(
-    () => {
-      if (typeof window !== "undefined") {
-        try {
-          const saved = sessionStorage.getItem("timeecho_last_created_letter");
-          if (saved) return JSON.parse(saved);
-        } catch {}
-      }
-      return null;
-    },
+  const lastCreatedLetter = useSyncExternalStore(
+    subscribeLastCreatedLetter,
+    getLastCreatedLetterSnapshot,
+    getLastCreatedLetterServerSnapshot,
   );
+  const setLastCreatedLetter = useCallback((letter: Letter | null) => {
+    writeLastCreatedLetter(letter);
+  }, []);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -163,39 +255,14 @@ export function TimeEchoProvider({
     setLocale(locale === "es" ? "en" : "es");
   }, [locale, setLocale]);
 
-  const [unlockedStampIds, setUnlockedStampIds] = useState<string[]>(() => {
-    if (typeof window !== "undefined") {
-      try {
-        const saved = window.localStorage.getItem("timeecho_unlocked_stamps");
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            return parsed;
-          }
-        }
-      } catch {
-        return INITIAL_UNLOCKED_STAMP_IDS;
-      }
-    }
-    return INITIAL_UNLOCKED_STAMP_IDS;
-  });
+  const unlockedStampIds = useSyncExternalStore(
+    subscribeUnlockedStamps,
+    getUnlockedStampsSnapshot,
+    getUnlockedStampsServerSnapshot,
+  );
 
   const unlockStamp = useCallback((id: string) => {
-    setUnlockedStampIds((prev) => {
-      if (prev.includes(id)) return prev;
-      const next = [...prev, id];
-      if (typeof window !== "undefined") {
-        try {
-          window.localStorage.setItem(
-            "timeecho_unlocked_stamps",
-            JSON.stringify(next),
-          );
-        } catch {
-          return next;
-        }
-      }
-      return next;
-    });
+    addUnlockedStamp(id);
   }, []);
 
   const isStampUnlocked = useCallback((id: string) => Boolean(id), []);
@@ -287,14 +354,6 @@ export function TimeEchoProvider({
         }
         setCapsules((prev) => [created, ...prev]);
         setLastCreatedLetter(created);
-        if (typeof window !== "undefined") {
-          try {
-            sessionStorage.setItem(
-              "timeecho_last_created_letter",
-              JSON.stringify(created),
-            );
-          } catch {}
-        }
         return created;
       } catch (err) {
         const isTechnical =
@@ -316,7 +375,7 @@ export function TimeEchoProvider({
         throw err;
       }
     },
-    [repository, unlockStamp, t],
+    [repository, unlockStamp, setLastCreatedLetter, t],
   );
 
   const updateReality = useCallback(
@@ -331,6 +390,28 @@ export function TimeEchoProvider({
       } catch (err) {
         const msg =
           err instanceof Error ? err.message : t("common.errors.updateReality");
+        setError(msg);
+        throw err;
+      }
+    },
+    [repository, t],
+  );
+
+  const updateLetterNote = useCallback(
+    async (id: string, note: string | null): Promise<Letter> => {
+      if (!repository.updateNote) {
+        throw new Error("Note updates are not supported by this repository.");
+      }
+      setError(null);
+      try {
+        const updated = await repository.updateNote(id, note);
+        setCapsules((prev) =>
+          prev.map((item) => (item.id === updated.id ? updated : item)),
+        );
+        return updated;
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : t("noteFromToday.saveError");
         setError(msg);
         throw err;
       }
@@ -426,6 +507,7 @@ export function TimeEchoProvider({
       setLastCreatedLetter,
       createCapsule,
       updateReality,
+      updateLetterNote,
       archiveCapsule,
       restoreCapsule,
       deleteCapsule,
@@ -450,6 +532,7 @@ export function TimeEchoProvider({
       setLastCreatedLetter,
       createCapsule,
       updateReality,
+      updateLetterNote,
       archiveCapsule,
       restoreCapsule,
       deleteCapsule,

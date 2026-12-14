@@ -9,10 +9,24 @@ import { ArchivalDatePicker } from "@/components/ui/ArchivalDatePicker";
 import { useTimeEcho } from "@/lib/context/TimeEchoContext";
 import { useAuth } from "@/lib/context/AuthContext";
 import { track } from "@/lib/analytics";
-import { Letter, PredictionCategory } from "@/types/timeecho";
+import {
+  Letter,
+  PredictionCategory,
+  SpecialDateItem,
+  SpecialDateQuestion,
+} from "@/types/timeecho";
 import { Calendar, Mail, AlertCircle, Sparkles } from "lucide-react";
 import { cn, formatLocaleDate } from "@/lib/utils";
 import { Stamp, StampPickerModal, useStampCatalog } from "@/components/stamps";
+import {
+  SpecialDateIllustration,
+  SpecialDateQuestionComposer,
+  getIllustrationBackdropClass,
+  getInitialDraftForQuestions,
+  buildQuestionAnswerSubmissions,
+  QuestionAnswerDraftMap,
+  QuestionAnswerDraftValue,
+} from "@/features/special-dates";
 import { InspirationPromptLabel } from "./InspirationPromptLabel";
 import { useInspirationCatalog } from "../hooks/useInspirationCatalog";
 
@@ -22,6 +36,9 @@ export interface LetterComposerFormProps {
   className?: string;
   defaultHorizon?: HorizonPreset;
   isAuthenticated?: boolean;
+  specialDate?: SpecialDateItem | null;
+  specialDateQuestions?: SpecialDateQuestion[];
+  isLoadingSpecialDateQuestions?: boolean;
 }
 
 export function LetterComposerForm({
@@ -30,11 +47,23 @@ export function LetterComposerForm({
   className,
   defaultHorizon,
   isAuthenticated: propIsAuthenticated,
+  specialDate = null,
+  specialDateQuestions = [],
+  isLoadingSpecialDateQuestions = false,
 }: LetterComposerFormProps) {
   const router = useRouter();
   const { t, locale } = useTimeEcho();
   const { isAuthenticated: authIsAuthenticated } = useAuth();
   const isAuthenticated = propIsAuthenticated ?? authIsAuthenticated;
+
+  const minDate = React.useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 3);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }, []);
 
   const presets: Array<{ id: HorizonPreset; label: string }> = [
     { id: "6m", label: t("letters.six_months") },
@@ -43,6 +72,21 @@ export function LetterComposerForm({
     { id: "5y", label: t("letters.five_years") },
     { id: "custom", label: t("letters.custom_date") },
   ];
+
+  const initialComposerValues = React.useMemo(() => {
+    if (specialDate) {
+      const scheduledAt =
+        specialDate.occurrenceDate && specialDate.occurrenceDate >= minDate
+          ? specialDate.occurrenceDate
+          : minDate;
+      return {
+        title: specialDate.title,
+        horizonPreset: "custom" as HorizonPreset,
+        scheduledAt,
+      };
+    }
+    return defaultHorizon ? { horizonPreset: defaultHorizon } : undefined;
+  }, [specialDate, minDate, defaultHorizon]);
 
   const {
     form,
@@ -56,18 +100,26 @@ export function LetterComposerForm({
     isSealing,
     error,
     submitLetter,
-  } = useLetterComposer(
-    defaultHorizon ? { horizonPreset: defaultHorizon } : undefined,
+  } = useLetterComposer(initialComposerValues);
+
+  const [questionDrafts, setQuestionDrafts] = useState<QuestionAnswerDraftMap>(
+    {},
   );
 
-  const minDate = React.useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 3);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
-  }, []);
+  const effectiveQuestionDrafts = React.useMemo(
+    () =>
+      specialDateQuestions.length > 0
+        ? getInitialDraftForQuestions(specialDateQuestions, questionDrafts)
+        : questionDrafts,
+    [specialDateQuestions, questionDrafts],
+  );
+
+  const handleChangeQuestionAnswer = (
+    questionSlug: string,
+    val: QuestionAnswerDraftValue,
+  ) => {
+    setQuestionDrafts((prev) => ({ ...prev, [questionSlug]: val }));
+  };
 
   const searchParams = useSearchParams();
   const { findStamp } = useStampCatalog();
@@ -135,15 +187,31 @@ export function LetterComposerForm({
     if (!isValid) return;
 
     try {
-      const created = await submitLetter();
-      const nonEmptyPredictions = form.predictions.filter(
-        (p) => p.prediction.trim() !== "",
-      ).length;
+      const created = await submitLetter(
+        specialDate
+          ? {
+              predictions: [],
+              specialDateSlug: specialDate.slug,
+              questionAnswers: buildQuestionAnswerSubmissions(
+                specialDateQuestions,
+                effectiveQuestionDrafts,
+              ),
+            }
+          : undefined,
+      );
+      const nonEmptyPredictions = specialDate
+        ? 0
+        : form.predictions.filter((p) => p.prediction.trim() !== "").length;
+      const hasEmotionalSnapshot =
+        !specialDate &&
+        (form.emotionalSnapshot.happinessLevel !== null ||
+          form.emotionalSnapshot.anxietyLevel !== null ||
+          form.emotionalSnapshot.motivationLevel !== null);
       track("letter_creation_completed", {
         source: "composer",
         has_stamp: Boolean(selectedStampSlug),
         predictions_count: nonEmptyPredictions,
-        has_emotional_snapshot: true,
+        has_emotional_snapshot: hasEmotionalSnapshot,
         horizon_days: countdownDays,
         is_authenticated: Boolean(isAuthenticated),
         locale,
@@ -209,7 +277,10 @@ export function LetterComposerForm({
               {t("letters.deliver_date_prefix")}
             </span>
             <div className="postmark-stamp flex items-center gap-2 px-3 py-1.5 bg-transparent">
-              <span className="bg-transparent text-xs font-letter font-semibold text-foreground uppercase tracking-wider">
+              <span
+                suppressHydrationWarning
+                className="bg-transparent text-xs font-letter font-semibold text-foreground uppercase tracking-wider"
+              >
                 {form.scheduledAt}
               </span>
               <Calendar size={15} className="text-foreground-muted" />
@@ -233,7 +304,10 @@ export function LetterComposerForm({
                 <h2 className="font-serif-editorial text-2xl font-semibold text-foreground">
                   {t("letters.form_letter_heading")}
                 </h2>
-                <span className="postmark-stamp text-xs py-0.5 px-2.5 inline-block">
+                <span
+                  suppressHydrationWarning
+                  className="postmark-stamp text-xs py-0.5 px-2.5 inline-block"
+                >
                   {todayFormatted}
                 </span>
               </div>
@@ -283,6 +357,52 @@ export function LetterComposerForm({
                 )}
               </div>
             </div>
+
+            {specialDate && (
+              <div className="archival-folder rounded-xs border border-manila-border border-l-4 border-l-wax p-4 flex items-start gap-3.5 animate-fade-in">
+                <div
+                  className={cn(
+                    "w-14 h-14 rounded-xs border flex items-center justify-center shrink-0",
+                    getIllustrationBackdropClass(specialDate.slug),
+                  )}
+                >
+                  <SpecialDateIllustration
+                    iconSvg={specialDate.iconSvg}
+                    className="w-10 h-10"
+                  />
+                </div>
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="postmark-stamp text-[10px] py-0.5 px-2 leading-tight">
+                      {specialDate.occurrenceDate
+                        ? formatLocaleDate(
+                            `${specialDate.occurrenceDate}T12:00:00`,
+                            locale,
+                          )
+                        : t("specialDates.anyDate")}
+                    </span>
+                    <span className="text-[10px] font-letter uppercase tracking-wider text-foreground-muted">
+                      {t(`specialDates.categories.${specialDate.category}`)}
+                    </span>
+                  </div>
+                  <h3 className="font-serif-editorial text-lg font-semibold text-foreground leading-snug">
+                    {specialDate.title}
+                  </h3>
+                  <p className="text-xs font-letter text-foreground-muted leading-relaxed">
+                    {specialDate.description}
+                  </p>
+                  {specialDate.questionsCount > 0 && (
+                    <p className="text-[11px] font-letter uppercase tracking-wider font-semibold text-wax pt-0.5">
+                      {t("specialDates.includedQuestions", {
+                        count:
+                          specialDateQuestions.length ||
+                          specialDate.questionsCount,
+                      })}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
 
             <div className="space-y-2">
               <div className="flex justify-between items-center">
@@ -360,7 +480,10 @@ export function LetterComposerForm({
                   setField("content", e.target.value);
                 }}
                 placeholder={
-                  selectedPrompt ? "" : t("letters.content_placeholder_form")
+                  selectedPrompt
+                    ? ""
+                    : specialDate?.letterPlaceholder ||
+                      t("letters.content_placeholder_form")
                 }
                 rows={15}
                 minLength={80}
@@ -394,29 +517,36 @@ export function LetterComposerForm({
               <label className="text-xs font-letter font-semibold text-foreground uppercase tracking-wider block">
                 {t("letters.when_do_you_want_it")}
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-                {presets.map((p) => {
-                  const isSelected = form.horizonPreset === p.id;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => setHorizonPreset(p.id)}
-                      className={cn(
-                        "py-2 rounded-xs border text-xs uppercase tracking-wider transition-all cursor-pointer font-letter",
-                        isSelected
-                          ? "border-wax bg-wax text-on-wax font-semibold shadow-2xs"
-                          : "border-crease hover:bg-manila/40 text-foreground bg-transparent",
-                      )}
-                    >
-                      {p.label}
-                    </button>
-                  );
-                })}
-              </div>
+              {!specialDate && (
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+                  {presets.map((p) => {
+                    const isSelected = form.horizonPreset === p.id;
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => setHorizonPreset(p.id)}
+                        className={cn(
+                          "py-2 rounded-xs border text-xs uppercase tracking-wider transition-all cursor-pointer font-letter",
+                          isSelected
+                            ? "border-wax bg-wax text-on-wax font-semibold shadow-2xs"
+                            : "border-crease hover:bg-manila/40 text-foreground bg-transparent",
+                        )}
+                      >
+                        {p.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
-              {form.horizonPreset === "custom" && (
-                <div className="archival-folder rounded-xs p-3 border border-manila-border mt-2 animate-fade-in">
+              {(specialDate || form.horizonPreset === "custom") && (
+                <div
+                  className={cn(
+                    "archival-folder rounded-xs p-3 border border-manila-border animate-fade-in",
+                    !specialDate && "mt-2",
+                  )}
+                >
                   <label
                     htmlFor="custom-date-input"
                     className="text-[10px] text-foreground-muted font-letter uppercase tracking-wider block mb-1 font-semibold"
@@ -478,193 +608,245 @@ export function LetterComposerForm({
           </div>
 
           <div className="lg:col-span-5 space-y-6">
-            <ArchivalAccordion
-              folio={t("letters.annex_1")}
-              title={t("letters.predictions_heading")}
-              subtitle={t("letters.predictions_subtitle_form")}
-              defaultOpen={true}
-            >
-              <div className="space-y-3.5 text-xs font-letter">
-                <div className="space-y-1">
-                  <label
-                    htmlFor="pred-city"
-                    className="font-semibold text-foreground/80 flex items-center gap-1.5"
-                  >
-                    <span className="text-foreground-muted">01.</span>
-                    <span>{t("letters.prediction_city_label")}</span>
-                  </label>
-                  <input
-                    id="pred-city"
-                    type="text"
-                    value={getPrediction("city")}
-                    onChange={(e) =>
-                      updateCategoryPrediction("city", e.target.value)
-                    }
-                    placeholder={t("letters.prediction_placeholder")}
-                    className="w-full paper-sheet rounded-xs px-3 py-2 text-xs border border-crease text-foreground font-letter placeholder:text-foreground-muted/40 focus:border-wax focus:outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label
-                    htmlFor="pred-career"
-                    className="font-semibold text-foreground/80 flex items-center gap-1.5"
-                  >
-                    <span className="text-foreground-muted">02.</span>
-                    <span>{t("letters.prediction_work_label")}</span>
-                  </label>
-                  <input
-                    id="pred-career"
-                    type="text"
-                    value={getPrediction("career")}
-                    onChange={(e) =>
-                      updateCategoryPrediction("career", e.target.value)
-                    }
-                    placeholder={t("letters.prediction_placeholder")}
-                    className="w-full paper-sheet rounded-xs px-3 py-2 text-xs border border-crease text-foreground font-letter placeholder:text-foreground-muted/40 focus:border-wax focus:outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label
-                    htmlFor="pred-salary"
-                    className="font-semibold text-foreground/80 flex items-center gap-1.5"
-                  >
-                    <span className="text-foreground-muted">03.</span>
-                    <span>{t("letters.prediction_income_label_form")}</span>
-                  </label>
-                  <input
-                    id="pred-salary"
-                    type="text"
-                    value={getPrediction("salary")}
-                    onChange={(e) =>
-                      updateCategoryPrediction("salary", e.target.value)
-                    }
-                    placeholder={t("letters.prediction_placeholder")}
-                    className="w-full paper-sheet rounded-xs px-3 py-2 text-xs border border-crease text-foreground font-letter placeholder:text-foreground-muted/40 focus:border-wax focus:outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label
-                    htmlFor="pred-relationship"
-                    className="font-semibold text-foreground/80 flex items-center gap-1.5"
-                  >
-                    <span className="text-foreground-muted">04.</span>
-                    <span>
-                      {t("letters.prediction_relationship_label_form")}
-                    </span>
-                  </label>
-                  <input
-                    id="pred-relationship"
-                    type="text"
-                    value={getPrediction("relationship")}
-                    onChange={(e) =>
-                      updateCategoryPrediction("relationship", e.target.value)
-                    }
-                    placeholder={t("letters.prediction_placeholder")}
-                    className="w-full paper-sheet rounded-xs px-3 py-2 text-xs border border-crease text-foreground font-letter placeholder:text-foreground-muted/40 focus:border-wax focus:outline-none"
-                  />
-                </div>
-
-                <div className="space-y-1">
-                  <label
-                    htmlFor="pred-achievement"
-                    className="font-semibold text-foreground/80 flex items-center gap-1.5"
-                  >
-                    <span className="text-foreground-muted">05.</span>
-                    <span>
-                      {t("letters.prediction_achievement_label_form")}
-                    </span>
-                  </label>
-                  <input
-                    id="pred-achievement"
-                    type="text"
-                    value={getPrediction("achievement")}
-                    onChange={(e) =>
-                      updateCategoryPrediction("achievement", e.target.value)
-                    }
-                    placeholder={t("letters.prediction_placeholder")}
-                    className="w-full paper-sheet rounded-xs px-3 py-2 text-xs border border-crease text-foreground font-letter placeholder:text-foreground-muted/40 focus:border-wax focus:outline-none"
-                  />
-                </div>
-              </div>
-            </ArchivalAccordion>
-
-            <ArchivalAccordion
-              folio={t("letters.annex_2")}
-              title={t("letters.emotional_snapshot_heading")}
-              subtitle={t("letters.feeling_now_short")}
-              defaultOpen={true}
-            >
-              <div className="space-y-4 font-letter text-xs">
-                <div className="space-y-1">
-                  <div className="flex justify-between items-center font-semibold text-foreground/80">
-                    <span>{t("letters.emotion_happiness")}</span>
-                    <span className="text-foreground-muted" aria-live="polite">
-                      {form.emotionalSnapshot.happinessLevel} / 10
-                    </span>
+            {specialDate ? (
+              isLoadingSpecialDateQuestions &&
+              specialDateQuestions.length === 0 ? (
+                <div
+                  aria-busy="true"
+                  className="archival-folder rounded-xs border border-manila-border border-l-4 border-l-wax p-4 sm:p-5 space-y-3 animate-pulse"
+                >
+                  <div className="h-4 w-36 rounded bg-crease/40" />
+                  <div className="h-3 w-56 rounded bg-crease/30" />
+                  <div className="space-y-2.5 pt-2">
+                    <div className="h-14 w-full rounded bg-crease/30" />
+                    <div className="h-14 w-full rounded bg-crease/30" />
                   </div>
-                  <input
-                    type="range"
-                    min={1}
-                    max={10}
-                    value={form.emotionalSnapshot.happinessLevel}
-                    onChange={(e) =>
-                      setEmotionalLevel(
-                        "happinessLevel",
-                        Number(e.target.value),
-                      )
-                    }
-                    aria-label={t("letters.emotion_happiness")}
-                    className="range range-xs cursor-pointer w-full accent-wax"
-                  />
                 </div>
+              ) : (
+                <SpecialDateQuestionComposer
+                  specialDate={specialDate}
+                  questions={specialDateQuestions}
+                  drafts={effectiveQuestionDrafts}
+                  onChangeAnswer={handleChangeQuestionAnswer}
+                />
+              )
+            ) : (
+              <>
+                <ArchivalAccordion
+                  folio={t("letters.annex_1")}
+                  title={t("letters.predictions_heading")}
+                  subtitle={t("letters.predictions_subtitle_form")}
+                  defaultOpen={true}
+                >
+                  <div className="space-y-3.5 text-xs font-letter">
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="pred-city"
+                        className="font-semibold text-foreground/80 flex items-center gap-1.5"
+                      >
+                        <span className="text-foreground-muted">01.</span>
+                        <span>{t("letters.prediction_city_label")}</span>
+                      </label>
+                      <input
+                        id="pred-city"
+                        type="text"
+                        value={getPrediction("city")}
+                        onChange={(e) =>
+                          updateCategoryPrediction("city", e.target.value)
+                        }
+                        placeholder={t("letters.prediction_placeholder")}
+                        className="w-full paper-sheet rounded-xs px-3 py-2 text-xs border border-crease text-foreground font-letter placeholder:text-foreground-muted/40 focus:border-wax focus:outline-none"
+                      />
+                    </div>
 
-                <div className="space-y-1">
-                  <div className="flex justify-between items-center font-semibold text-foreground/80">
-                    <span>{t("letters.emotion_anxiety")}</span>
-                    <span className="text-foreground-muted" aria-live="polite">
-                      {form.emotionalSnapshot.anxietyLevel} / 10
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={1}
-                    max={10}
-                    value={form.emotionalSnapshot.anxietyLevel}
-                    onChange={(e) =>
-                      setEmotionalLevel("anxietyLevel", Number(e.target.value))
-                    }
-                    aria-label={t("letters.emotion_anxiety")}
-                    className="range range-xs cursor-pointer w-full accent-wax"
-                  />
-                </div>
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="pred-career"
+                        className="font-semibold text-foreground/80 flex items-center gap-1.5"
+                      >
+                        <span className="text-foreground-muted">02.</span>
+                        <span>{t("letters.prediction_work_label")}</span>
+                      </label>
+                      <input
+                        id="pred-career"
+                        type="text"
+                        value={getPrediction("career")}
+                        onChange={(e) =>
+                          updateCategoryPrediction("career", e.target.value)
+                        }
+                        placeholder={t("letters.prediction_placeholder")}
+                        className="w-full paper-sheet rounded-xs px-3 py-2 text-xs border border-crease text-foreground font-letter placeholder:text-foreground-muted/40 focus:border-wax focus:outline-none"
+                      />
+                    </div>
 
-                <div className="space-y-1">
-                  <div className="flex justify-between items-center font-semibold text-foreground/80">
-                    <span>{t("letters.emotion_motivation")}</span>
-                    <span className="text-foreground-muted" aria-live="polite">
-                      {form.emotionalSnapshot.motivationLevel} / 10
-                    </span>
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="pred-salary"
+                        className="font-semibold text-foreground/80 flex items-center gap-1.5"
+                      >
+                        <span className="text-foreground-muted">03.</span>
+                        <span>{t("letters.prediction_income_label_form")}</span>
+                      </label>
+                      <input
+                        id="pred-salary"
+                        type="text"
+                        value={getPrediction("salary")}
+                        onChange={(e) =>
+                          updateCategoryPrediction("salary", e.target.value)
+                        }
+                        placeholder={t("letters.prediction_placeholder")}
+                        className="w-full paper-sheet rounded-xs px-3 py-2 text-xs border border-crease text-foreground font-letter placeholder:text-foreground-muted/40 focus:border-wax focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="pred-relationship"
+                        className="font-semibold text-foreground/80 flex items-center gap-1.5"
+                      >
+                        <span className="text-foreground-muted">04.</span>
+                        <span>
+                          {t("letters.prediction_relationship_label_form")}
+                        </span>
+                      </label>
+                      <input
+                        id="pred-relationship"
+                        type="text"
+                        value={getPrediction("relationship")}
+                        onChange={(e) =>
+                          updateCategoryPrediction(
+                            "relationship",
+                            e.target.value,
+                          )
+                        }
+                        placeholder={t("letters.prediction_placeholder")}
+                        className="w-full paper-sheet rounded-xs px-3 py-2 text-xs border border-crease text-foreground font-letter placeholder:text-foreground-muted/40 focus:border-wax focus:outline-none"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label
+                        htmlFor="pred-achievement"
+                        className="font-semibold text-foreground/80 flex items-center gap-1.5"
+                      >
+                        <span className="text-foreground-muted">05.</span>
+                        <span>
+                          {t("letters.prediction_achievement_label_form")}
+                        </span>
+                      </label>
+                      <input
+                        id="pred-achievement"
+                        type="text"
+                        value={getPrediction("achievement")}
+                        onChange={(e) =>
+                          updateCategoryPrediction(
+                            "achievement",
+                            e.target.value,
+                          )
+                        }
+                        placeholder={t("letters.prediction_placeholder")}
+                        className="w-full paper-sheet rounded-xs px-3 py-2 text-xs border border-crease text-foreground font-letter placeholder:text-foreground-muted/40 focus:border-wax focus:outline-none"
+                      />
+                    </div>
                   </div>
-                  <input
-                    type="range"
-                    min={1}
-                    max={10}
-                    value={form.emotionalSnapshot.motivationLevel}
-                    onChange={(e) =>
-                      setEmotionalLevel(
-                        "motivationLevel",
-                        Number(e.target.value),
-                      )
-                    }
-                    aria-label={t("letters.emotion_motivation")}
-                    className="range range-xs cursor-pointer w-full accent-wax"
-                  />
-                </div>
-              </div>
-            </ArchivalAccordion>
+                </ArchivalAccordion>
+
+                <ArchivalAccordion
+                  folio={t("letters.annex_2")}
+                  title={t("letters.emotional_snapshot_heading")}
+                  subtitle={t("letters.feeling_now_short")}
+                  defaultOpen={true}
+                >
+                  <div className="space-y-4 font-letter text-xs">
+                    <div className="space-y-1">
+                      <div className="flex justify-between items-center font-semibold text-foreground/80">
+                        <span>{t("letters.emotion_happiness")}</span>
+                        <span
+                          className="text-foreground-muted"
+                          aria-live="polite"
+                        >
+                          {form.emotionalSnapshot.happinessLevel ?? 0} / 10
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={
+                          form.emotionalSnapshot.happinessLevel === null ? 0 : 1
+                        }
+                        max={10}
+                        value={form.emotionalSnapshot.happinessLevel ?? 0}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          if (val >= 1) {
+                            setEmotionalLevel("happinessLevel", val);
+                          }
+                        }}
+                        aria-label={t("letters.emotion_happiness")}
+                        className="range range-xs cursor-pointer w-full accent-wax"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex justify-between items-center font-semibold text-foreground/80">
+                        <span>{t("letters.emotion_anxiety")}</span>
+                        <span
+                          className="text-foreground-muted"
+                          aria-live="polite"
+                        >
+                          {form.emotionalSnapshot.anxietyLevel ?? 0} / 10
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={
+                          form.emotionalSnapshot.anxietyLevel === null ? 0 : 1
+                        }
+                        max={10}
+                        value={form.emotionalSnapshot.anxietyLevel ?? 0}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          if (val >= 1) {
+                            setEmotionalLevel("anxietyLevel", val);
+                          }
+                        }}
+                        aria-label={t("letters.emotion_anxiety")}
+                        className="range range-xs cursor-pointer w-full accent-wax"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="flex justify-between items-center font-semibold text-foreground/80">
+                        <span>{t("letters.emotion_motivation")}</span>
+                        <span
+                          className="text-foreground-muted"
+                          aria-live="polite"
+                        >
+                          {form.emotionalSnapshot.motivationLevel ?? 0} / 10
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={
+                          form.emotionalSnapshot.motivationLevel === null
+                            ? 0
+                            : 1
+                        }
+                        max={10}
+                        value={form.emotionalSnapshot.motivationLevel ?? 0}
+                        onChange={(e) => {
+                          const val = Number(e.target.value);
+                          if (val >= 1) {
+                            setEmotionalLevel("motivationLevel", val);
+                          }
+                        }}
+                        aria-label={t("letters.emotion_motivation")}
+                        className="range range-xs cursor-pointer w-full accent-wax"
+                      />
+                    </div>
+                  </div>
+                </ArchivalAccordion>
+              </>
+            )}
 
             <div className="paper-sheet rounded-xs p-5 space-y-3 text-xs font-letter border border-crease shadow-2xs">
               <span className="text-[10px] font-semibold text-foreground-muted uppercase tracking-widest block">
@@ -676,7 +858,10 @@ export function LetterComposerForm({
                   <span className="text-foreground-muted">
                     {t("letters.summary_opening_label")}:
                   </span>
-                  <span className="font-semibold text-foreground truncate">
+                  <span
+                    suppressHydrationWarning
+                    className="font-semibold text-foreground truncate"
+                  >
                     {formattedDeliveryDate}
                   </span>
                 </div>
@@ -685,8 +870,11 @@ export function LetterComposerForm({
                   <span className="text-foreground-muted">
                     {t("letters.summary_time_label")}:
                   </span>
-                  <span className="font-semibold text-foreground truncate">
-                    {countdownDays} {t("common.days")}
+                  <span
+                    suppressHydrationWarning
+                    className="font-semibold text-foreground truncate"
+                  >
+                    {`${countdownDays} ${t("common.days")}`}
                   </span>
                 </div>
 

@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { buildPublicUrl } from "@/lib/server/public-origin";
+import {
+  REDIRECT_AFTER_LOGIN_COOKIE,
+  sanitizeRedirectPath,
+} from "@/lib/authRedirect";
 
 const PUBLIC_PATHS = [
   "/",
@@ -12,6 +16,7 @@ const PUBLIC_PATHS = [
   "/about",
   "/terms",
   "/privacy",
+  "/special-dates",
   "/letters/success",
 ];
 
@@ -37,8 +42,22 @@ export function proxy(request: NextRequest) {
   const sessionToken = request.cookies.get("timeecho_session_token")?.value;
 
   if (!isPublicPath(pathname) && !sessionToken) {
-    const loginUrl = buildPublicUrl("/login", request);
-    return NextResponse.redirect(loginUrl);
+    const requestedPath = sanitizeRedirectPath(
+      `${pathname}${request.nextUrl.search || ""}`,
+    );
+    const loginPath = requestedPath
+      ? `/login?next=${encodeURIComponent(requestedPath)}`
+      : "/login";
+    const loginUrl = buildPublicUrl(loginPath, request);
+    const redirectResponse = NextResponse.redirect(loginUrl);
+    if (requestedPath) {
+      redirectResponse.cookies.set(REDIRECT_AFTER_LOGIN_COOKIE, requestedPath, {
+        path: "/",
+        maxAge: 900,
+        sameSite: "lax",
+      });
+    }
+    return redirectResponse;
   }
 
   const queryLocale = request.nextUrl.searchParams.get("locale");

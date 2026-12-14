@@ -93,89 +93,91 @@ export function RealityLedger({
         )}
       </div>
 
-      <div className="p-6 sm:p-8 rounded border border-crease bg-parchment shadow-sm space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-crease pb-3">
-          <div className="flex items-center gap-2">
-            <Activity size={16} className="text-wax" />
-            <h3 className="font-letter font-bold text-xs uppercase tracking-wider text-ink">
-              {t("reality.evolutionTitle")}
-            </h3>
-          </div>
+      {Boolean(capsule.emotionalSnapshot) && (
+        <div className="p-6 sm:p-8 rounded border border-crease bg-parchment shadow-sm space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-crease pb-3">
+            <div className="flex items-center gap-2">
+              <Activity size={16} className="text-wax" />
+              <h3 className="font-letter font-bold text-xs uppercase tracking-wider text-ink">
+                {t("reality.evolutionTitle")}
+              </h3>
+            </div>
 
-          <span className="font-mono text-[10px] text-foreground-muted uppercase tracking-widest">
-            {t("reality.retrospectiveCalibration")}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <DeltaCard
-            label={t("common.happiness")}
-            pastValue={baseSnapshot.happinessLevel}
-            currentValue={revealHappiness}
-            delta={emotionalDeltas.happiness}
-            pastLabel={t("reality.past")}
-            todayLabel={t("reality.today")}
-          />
-          <DeltaCard
-            label={t("common.anxiety")}
-            pastValue={baseSnapshot.anxietyLevel}
-            currentValue={revealAnxiety}
-            delta={emotionalDeltas.anxiety}
-            invertColors
-            pastLabel={t("reality.past")}
-            todayLabel={t("reality.today")}
-          />
-          <DeltaCard
-            label={t("common.motivation")}
-            pastValue={baseSnapshot.motivationLevel}
-            currentValue={revealMotivation}
-            delta={emotionalDeltas.motivation}
-            pastLabel={t("reality.past")}
-            todayLabel={t("reality.today")}
-          />
-        </div>
-
-        {!isFormLocked && (
-          <div className="pt-4 border-t border-crease/60 space-y-5">
-            <span className="font-letter text-xs font-semibold text-foreground-muted block uppercase tracking-wider">
-              {t("reality.calibrateFeelings")}
+            <span className="font-mono text-[10px] text-foreground-muted uppercase tracking-widest">
+              {t("reality.retrospectiveCalibration")}
             </span>
+          </div>
 
-            <Slider
-              label={t("reality.happinessUnsealing")}
-              value={revealHappiness}
-              onChange={(v) => setRevealRating("happiness", v)}
-              min={1}
-              max={10}
-              lowLabel={t("reality.happinessLow")}
-              highLabel={t("reality.happinessHigh")}
-              accentColor="wax"
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <DeltaCard
+              label={t("common.happiness")}
+              pastValue={baseSnapshot.happinessLevel}
+              currentValue={revealHappiness}
+              delta={emotionalDeltas.happiness}
+              pastLabel={t("reality.past")}
+              todayLabel={t("reality.today")}
             />
-
-            <Slider
-              label={t("reality.anxietyCurrent")}
-              value={revealAnxiety}
-              onChange={(v) => setRevealRating("anxiety", v)}
-              min={1}
-              max={10}
-              lowLabel={t("reality.anxietyLow")}
-              highLabel={t("reality.anxietyHigh")}
-              accentColor="ink"
+            <DeltaCard
+              label={t("common.anxiety")}
+              pastValue={baseSnapshot.anxietyLevel}
+              currentValue={revealAnxiety}
+              delta={emotionalDeltas.anxiety}
+              invertColors
+              pastLabel={t("reality.past")}
+              todayLabel={t("reality.today")}
             />
-
-            <Slider
-              label={t("reality.motivationFuture")}
-              value={revealMotivation}
-              onChange={(v) => setRevealRating("motivation", v)}
-              min={1}
-              max={10}
-              lowLabel={t("reality.motivationLow")}
-              highLabel={t("reality.motivationHigh")}
-              accentColor="wax"
+            <DeltaCard
+              label={t("common.motivation")}
+              pastValue={baseSnapshot.motivationLevel}
+              currentValue={revealMotivation}
+              delta={emotionalDeltas.motivation}
+              pastLabel={t("reality.past")}
+              todayLabel={t("reality.today")}
             />
           </div>
-        )}
-      </div>
+
+          {!isFormLocked && (
+            <div className="pt-4 border-t border-crease/60 space-y-5">
+              <span className="font-letter text-xs font-semibold text-foreground-muted block uppercase tracking-wider">
+                {t("reality.calibrateFeelings")}
+              </span>
+
+              <Slider
+                label={t("reality.happinessUnsealing")}
+                value={revealHappiness}
+                onChange={(v) => setRevealRating("happiness", v)}
+                min={1}
+                max={10}
+                lowLabel={t("reality.happinessLow")}
+                highLabel={t("reality.happinessHigh")}
+                accentColor="wax"
+              />
+
+              <Slider
+                label={t("reality.anxietyCurrent")}
+                value={revealAnxiety}
+                onChange={(v) => setRevealRating("anxiety", v)}
+                min={1}
+                max={10}
+                lowLabel={t("reality.anxietyLow")}
+                highLabel={t("reality.anxietyHigh")}
+                accentColor="ink"
+              />
+
+              <Slider
+                label={t("reality.motivationFuture")}
+                value={revealMotivation}
+                onChange={(v) => setRevealRating("motivation", v)}
+                min={1}
+                max={10}
+                lowLabel={t("reality.motivationLow")}
+                highLabel={t("reality.motivationHigh")}
+                accentColor="wax"
+              />
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="space-y-4">
         <div className="flex items-center justify-between border-b border-crease pb-2 font-letter text-xs text-ink">

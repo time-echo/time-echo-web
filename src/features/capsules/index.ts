@@ -22,6 +22,9 @@ export type { LetterComposerFormProps } from "./components/LetterComposerForm";
 export { InspirationPromptLabel } from "./components/InspirationPromptLabel";
 export type { InspirationPromptLabelProps } from "./components/InspirationPromptLabel";
 
+export { NoteFromTodayCard } from "./components/NoteFromTodayCard";
+export type { NoteFromTodayCardProps } from "./components/NoteFromTodayCard";
+
 export { useInspirationCatalog } from "./hooks/useInspirationCatalog";
 export type { UseInspirationCatalogResult } from "./hooks/useInspirationCatalog";
 

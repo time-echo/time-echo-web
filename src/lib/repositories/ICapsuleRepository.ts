@@ -9,6 +9,9 @@ import {
   InspirationItemResponse,
   InspirationDetailResponse,
   InspirationFilters,
+  SpecialDateItem,
+  SpecialDateDetail,
+  SpecialDateFilters,
 } from "@/types/timeecho";
 
 export interface ICapsuleRepository {
@@ -16,6 +19,7 @@ export interface ICapsuleRepository {
   getById(id: string): Promise<Letter | null>;
   create(input: CreateLetterInput): Promise<Letter>;
   updateReality(input: UpdateRealityInput): Promise<Letter>;
+  updateNote?(id: string, note: string | null): Promise<Letter>;
   archive(id: string): Promise<Letter>;
   restore(id: string): Promise<Letter>;
   delete(id: string): Promise<void>;
@@ -36,4 +40,17 @@ export interface ICapsuleRepository {
     slug: string,
     locale?: string,
   ): Promise<InspirationDetailResponse | null>;
+  getSpecialDates?(
+    locale?: string,
+    filters?: SpecialDateFilters,
+  ): Promise<SpecialDateItem[]>;
+  getUpcomingSpecialDates?(
+    locale?: string,
+    filters?: Pick<SpecialDateFilters, "country" | "category" | "limit">,
+  ): Promise<SpecialDateItem[]>;
+  getSpecialDateBySlug?(
+    slug: string,
+    locale?: string,
+    country?: string,
+  ): Promise<SpecialDateDetail | null>;
 }

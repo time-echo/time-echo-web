@@ -1,14 +1,21 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/context/AuthContext";
 import { useTimeEcho } from "@/lib/context/TimeEchoContext";
 import { SocialAuthButtons } from "@/components/ui/SocialAuthButtons";
+import {
+  consumePostLoginRedirect,
+  sanitizeRedirectPath,
+  setPostLoginRedirectCookie,
+} from "@/lib/authRedirect";
 import { Mail, Lock, AlertTriangle, ArrowLeft, Loader2 } from "lucide-react";
 
 type LoginMode = "password" | "magic_link";
+
+const emptySubscribe = () => () => {};
 
 function getInitialOauthErrorKey(): string | null {
   if (typeof window === "undefined") return null;
@@ -30,10 +37,21 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(() => {
-    const key = getInitialOauthErrorKey();
-    return key ? t(key) : null;
-  });
+  const oauthErrorKey = useSyncExternalStore(
+    emptySubscribe,
+    getInitialOauthErrorKey,
+    () => null,
+  );
+  const [errorOverride, setErrorOverride] = useState<string | null | undefined>(
+    undefined,
+  );
+  const error =
+    errorOverride !== undefined
+      ? errorOverride
+      : oauthErrorKey
+        ? t(oauthErrorKey)
+        : null;
+  const setError = (next: string | null) => setErrorOverride(next);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -49,8 +67,16 @@ export default function LoginPage() {
     try {
       if (mode === "password") {
         await loginWithPassword(trimmed, password);
-        router.push("/dashboard");
+        router.push(consumePostLoginRedirect());
       } else {
+        const nextParam = sanitizeRedirectPath(
+          typeof window !== "undefined"
+            ? new URLSearchParams(window.location.search).get("next")
+            : null,
+        );
+        if (nextParam) {
+          setPostLoginRedirectCookie(nextParam);
+        }
         await requestMagicLink(trimmed, locale);
         router.push(`/check_email?email=${encodeURIComponent(trimmed)}`);
       }

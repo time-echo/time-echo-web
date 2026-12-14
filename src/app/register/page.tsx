@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/context/AuthContext";
 import { useTimeEcho } from "@/lib/context/TimeEchoContext";
 import { SocialAuthButtons } from "@/components/ui/SocialAuthButtons";
+import { consumePostLoginRedirect } from "@/lib/authRedirect";
 import { Lock, AlertTriangle, ArrowLeft, Loader2 } from "lucide-react";
 
 export default function RegisterPage() {
@@ -50,7 +51,7 @@ export default function RegisterPage() {
       if (result.requiresEmailVerification) {
         router.push(`/check_email?email=${encodeURIComponent(trimmed)}`);
       } else {
-        router.push("/dashboard");
+        router.push(consumePostLoginRedirect());
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : t("login.registerError");
