@@ -6,4 +6,14 @@ allowBuilds:
   unrs-resolver: false
 overrides:
   '@parcel/watcher': 2.0.7
+  cross-spawn@>=7.0.0 <7.1.0: ^7.1.0
+  cross-spawn@>=7.0.0 <7.1.1: ^7.1.1
+  cross-spawn@>=7.0.4 <7.1.0: ^7.1.0
+  es-toolkit@>=1.26.0 <1.53.1: ^1.53.1
+  minimatch@>=7.0.0 <11.0.1: ^11.0.1
+  minimatch@>=7.4.0 <=11.0.7: ^11.0.8
+  pnpm@>=12.0.0 <12.10.0: ^12.10.0
+  semver@>=6.0.0 <6.3.2: ^6.3.2
+  semver@>=7.0.0 <7.8.6: ^7.8.6
   source-map-js@>=1.0.0 <1.2.2: ^1.2.2
+  zod@<4.6.6: ^4.6.6
