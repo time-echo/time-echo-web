@@ -19,6 +19,8 @@ interface PageMetadataOptions {
   pathname?: string;
   noIndex?: boolean;
   follow?: boolean;
+  titleOverride?: string;
+  descriptionOverride?: string;
 }
 
 export function getSiteUrl(): string {
@@ -53,6 +55,8 @@ export async function buildPageMetadata({
   pathname = "/",
   noIndex = false,
   follow = !noIndex,
+  titleOverride,
+  descriptionOverride,
 }: PageMetadataOptions = {}): Promise<Metadata> {
   const locale = await resolveRequestLocale();
   const siteUrl = getSiteUrl();
@@ -61,12 +65,17 @@ export async function buildPageMetadata({
     normalizedPath === "/" ? siteUrl : `${siteUrl}${normalizedPath}`;
 
   const defaultTitle = getTranslation(locale, "metadata.title");
-  const title = pageKey
-    ? getTranslation(locale, `metadata.pages.${pageKey}.title`)
-    : defaultTitle;
-  const description = pageKey
-    ? getTranslation(locale, `metadata.pages.${pageKey}.description`)
-    : getTranslation(locale, "metadata.description");
+  const title =
+    titleOverride?.trim() ||
+    (pageKey
+      ? getTranslation(locale, `metadata.pages.${pageKey}.title`)
+      : defaultTitle);
+  const description =
+    descriptionOverride?.trim() ||
+    (pageKey
+      ? getTranslation(locale, `metadata.pages.${pageKey}.description`)
+      : getTranslation(locale, "metadata.description"));
+  const hasPageTitle = Boolean(pageKey || titleOverride?.trim());
 
   const keywordsRaw = getTranslation(locale, "metadata.keywords");
   const keywords = keywordsRaw.split(",").map((item) => item.trim());
@@ -77,7 +86,7 @@ export async function buildPageMetadata({
 
   return {
     metadataBase: new URL(siteUrl),
-    title: pageKey
+    title: hasPageTitle
       ? title
       : {
           default: defaultTitle,
@@ -103,7 +112,7 @@ export async function buildPageMetadata({
     openGraph: {
       type: "website",
       siteName: "TimeEcho",
-      title: pageKey ? `${title} | TimeEcho` : defaultTitle,
+      title: hasPageTitle ? `${title} | TimeEcho` : defaultTitle,
       description,
       url: canonicalUrl,
       locale: ogLocale,
@@ -120,7 +129,7 @@ export async function buildPageMetadata({
     },
     twitter: {
       card: "summary_large_image",
-      title: pageKey ? `${title} | TimeEcho` : defaultTitle,
+      title: hasPageTitle ? `${title} | TimeEcho` : defaultTitle,
       description,
       images: [ogImageUrl],
     },
