@@ -1,5 +1,6 @@
 import {
   Letter,
+  SharedLetter,
   CreateLetterInput,
   UpdateRealityInput,
   StampCategoryResponse,
@@ -15,11 +16,19 @@ import {
 } from "@/types/timeecho";
 
 export interface ICapsuleRepository {
-  getAll(params?: { status?: string; page?: number }): Promise<Letter[]>;
+  getAll(params?: {
+    status?: string;
+    box?: string;
+    page?: number;
+    perPage?: number;
+  }): Promise<Letter[]>;
   getById(id: string): Promise<Letter | null>;
   create(input: CreateLetterInput): Promise<Letter>;
   updateReality(input: UpdateRealityInput): Promise<Letter>;
   updateNote?(id: string, note: string | null): Promise<Letter>;
+  openLetter?(id: string): Promise<Letter>;
+  getSharedByToken?(token: string): Promise<SharedLetter | null>;
+  openSharedByToken?(token: string): Promise<SharedLetter>;
   archive(id: string): Promise<Letter>;
   restore(id: string): Promise<Letter>;
   delete(id: string): Promise<void>;

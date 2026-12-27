@@ -11,7 +11,8 @@ export function ArchivalHeader() {
   const pathname = usePathname();
   const { locale, toggleLocale, t } = useTimeEcho();
   const { isAuthenticated } = useAuth();
-  const hasLetters = isAuthenticated;
+  const isSharedRecipientView = pathname.startsWith("/letters/shared");
+  const hasLetters = !isSharedRecipientView && isAuthenticated;
 
   const handleHowItWorksClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (pathname === "/") {

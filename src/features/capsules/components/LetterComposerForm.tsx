@@ -12,10 +12,19 @@ import { track } from "@/lib/analytics";
 import {
   Letter,
   PredictionCategory,
+  RecipientMode,
   SpecialDateItem,
   SpecialDateQuestion,
 } from "@/types/timeecho";
-import { Calendar, Mail, AlertCircle, Sparkles } from "lucide-react";
+import {
+  Calendar,
+  Mail,
+  AlertCircle,
+  Sparkles,
+  User,
+  Send,
+  Gift,
+} from "lucide-react";
 import { cn, formatLocaleDate } from "@/lib/utils";
 import { Stamp, StampPickerModal, useStampCatalog } from "@/components/stamps";
 import {
@@ -39,6 +48,7 @@ export interface LetterComposerFormProps {
   specialDate?: SpecialDateItem | null;
   specialDateQuestions?: SpecialDateQuestion[];
   isLoadingSpecialDateQuestions?: boolean;
+  initialRecipientMode?: RecipientMode;
 }
 
 export function LetterComposerForm({
@@ -50,6 +60,7 @@ export function LetterComposerForm({
   specialDate = null,
   specialDateQuestions = [],
   isLoadingSpecialDateQuestions = false,
+  initialRecipientMode,
 }: LetterComposerFormProps) {
   const router = useRouter();
   const { t, locale } = useTimeEcho();
@@ -74,19 +85,38 @@ export function LetterComposerForm({
   ];
 
   const initialComposerValues = React.useMemo(() => {
+    const base: Partial<{
+      title: string;
+      horizonPreset: HorizonPreset;
+      scheduledAt: string;
+      recipientMode: RecipientMode;
+    }> = {};
+    if (isAuthenticated && initialRecipientMode) {
+      base.recipientMode = initialRecipientMode;
+    }
     if (specialDate) {
       const scheduledAt =
         specialDate.occurrenceDate && specialDate.occurrenceDate >= minDate
           ? specialDate.occurrenceDate
           : minDate;
       return {
+        ...base,
         title: specialDate.title,
         horizonPreset: "custom" as HorizonPreset,
         scheduledAt,
       };
     }
-    return defaultHorizon ? { horizonPreset: defaultHorizon } : undefined;
-  }, [specialDate, minDate, defaultHorizon]);
+    if (defaultHorizon) {
+      base.horizonPreset = defaultHorizon;
+    }
+    return Object.keys(base).length > 0 ? base : undefined;
+  }, [
+    specialDate,
+    minDate,
+    defaultHorizon,
+    isAuthenticated,
+    initialRecipientMode,
+  ]);
 
   const {
     form,
@@ -178,7 +208,28 @@ export function LetterComposerForm({
       setField("stampId", stampParam);
       setField("stamp_slug", stampParam);
     }
-  }, [searchParams, form.stamp_slug, form.stampId, setField]);
+    const recipientParam = searchParams.get("recipient");
+    if (
+      isAuthenticated &&
+      recipientParam === "other" &&
+      !initialRecipientMode &&
+      form.recipientMode === "self"
+    ) {
+      setField("recipientMode", "other");
+    }
+  }, [
+    searchParams,
+    form.stamp_slug,
+    form.stampId,
+    form.recipientMode,
+    isAuthenticated,
+    initialRecipientMode,
+    setField,
+  ]);
+
+  const isToOther = isAuthenticated && form.recipientMode === "other";
+  const displayRecipientName =
+    form.recipientName.trim() || t("recipient.composer.surpriseDefaultName");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -199,11 +250,13 @@ export function LetterComposerForm({
             }
           : undefined,
       );
-      const nonEmptyPredictions = specialDate
-        ? 0
-        : form.predictions.filter((p) => p.prediction.trim() !== "").length;
+      const nonEmptyPredictions =
+        specialDate || isToOther
+          ? 0
+          : form.predictions.filter((p) => p.prediction.trim() !== "").length;
       const hasEmotionalSnapshot =
         !specialDate &&
+        !isToOther &&
         (form.emotionalSnapshot.happinessLevel !== null ||
           form.emotionalSnapshot.anxietyLevel !== null ||
           form.emotionalSnapshot.motivationLevel !== null);
@@ -220,7 +273,7 @@ export function LetterComposerForm({
         onSuccess(created);
       } else {
         setTimeout(() => {
-          router.push("/letters/success");
+          router.push(`/letters/success?id=${encodeURIComponent(created.id)}`);
         }, 1200);
       }
     } catch {}
@@ -358,6 +411,177 @@ export function LetterComposerForm({
               </div>
             </div>
 
+            {isAuthenticated ? (
+              <div className="space-y-4 border-b border-crease pb-5">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <span className="text-xs font-letter uppercase tracking-wider font-semibold text-foreground-muted">
+                    {t("recipient.composer.toggleLabel")}
+                  </span>
+                  <div
+                    role="tablist"
+                    aria-label={t("recipient.composer.toggleLabel")}
+                    className="inline-grid grid-cols-2 rounded-xs border border-crease bg-manila/40 p-1 gap-1"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={!isToOther}
+                      onClick={() => setField("recipientMode", "self")}
+                      className={cn(
+                        "inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-xs text-xs font-letter font-semibold uppercase tracking-wider transition-all cursor-pointer",
+                        !isToOther
+                          ? "bg-wax text-on-wax shadow-2xs"
+                          : "text-foreground-muted hover:text-foreground hover:bg-manila/60",
+                      )}
+                    >
+                      <User size={14} />
+                      <span>{t("recipient.composer.toMyself")}</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={isToOther}
+                      onClick={() => setField("recipientMode", "other")}
+                      className={cn(
+                        "inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[44px] rounded-xs text-xs font-letter font-semibold uppercase tracking-wider transition-all cursor-pointer",
+                        isToOther
+                          ? "bg-wax text-on-wax shadow-2xs"
+                          : "text-foreground-muted hover:text-foreground hover:bg-manila/60",
+                      )}
+                    >
+                      <Send size={14} />
+                      <span>{t("recipient.composer.toSomeoneElse")}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {isToOther && (
+                  <div className="archival-folder rounded-xs border border-manila-border p-4 sm:p-5 space-y-4 animate-fade-in">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="recipient-name-input"
+                          className="text-[11px] font-letter uppercase tracking-wider font-semibold text-foreground-muted block"
+                        >
+                          {t("recipient.composer.recipientNameLabel")}
+                        </label>
+                        <input
+                          id="recipient-name-input"
+                          type="text"
+                          value={form.recipientName}
+                          onChange={(e) =>
+                            setField("recipientName", e.target.value)
+                          }
+                          placeholder={t(
+                            "recipient.composer.recipientNamePlaceholder",
+                          )}
+                          maxLength={80}
+                          data-ph-no-capture="true"
+                          className={cn(
+                            "w-full paper-sheet border border-crease rounded-xs px-3 py-2.5 text-xs font-letter text-foreground placeholder:text-foreground-muted/45 focus:border-wax focus:outline-none transition-colors",
+                            hasAttemptedSubmit &&
+                              validationErrors.recipientName &&
+                              "border-wax bg-wax/5",
+                          )}
+                        />
+                        {hasAttemptedSubmit &&
+                          validationErrors.recipientName && (
+                            <p className="text-xs text-wax font-mono">
+                              {validationErrors.recipientName}
+                            </p>
+                          )}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="recipient-email-input"
+                          className="text-[11px] font-letter uppercase tracking-wider font-semibold text-foreground-muted block"
+                        >
+                          {t("recipient.composer.recipientEmailLabel")} *
+                        </label>
+                        <input
+                          id="recipient-email-input"
+                          type="email"
+                          value={form.recipientEmail}
+                          onChange={(e) =>
+                            setField("recipientEmail", e.target.value)
+                          }
+                          placeholder={t(
+                            "recipient.composer.recipientEmailPlaceholder",
+                          )}
+                          required
+                          data-ph-no-capture="true"
+                          className={cn(
+                            "w-full paper-sheet border border-crease rounded-xs px-3 py-2.5 text-xs font-letter text-foreground placeholder:text-foreground-muted/45 focus:border-wax focus:outline-none transition-colors",
+                            hasAttemptedSubmit &&
+                              validationErrors.recipientEmail &&
+                              "border-wax bg-wax/5",
+                          )}
+                        />
+                        {hasAttemptedSubmit &&
+                          validationErrors.recipientEmail && (
+                            <p className="text-xs text-wax font-mono">
+                              {validationErrors.recipientEmail}
+                            </p>
+                          )}
+                      </div>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="sender-name-input"
+                        className="text-[11px] font-letter uppercase tracking-wider font-semibold text-foreground-muted block"
+                      >
+                        {t("recipient.composer.senderNameLabel")}
+                      </label>
+                      <input
+                        id="sender-name-input"
+                        type="text"
+                        value={form.senderName}
+                        onChange={(e) => setField("senderName", e.target.value)}
+                        placeholder={t(
+                          "recipient.composer.senderNamePlaceholder",
+                        )}
+                        maxLength={80}
+                        data-ph-no-capture="true"
+                        className={cn(
+                          "w-full paper-sheet border border-crease rounded-xs px-3 py-2.5 text-xs font-letter text-foreground placeholder:text-foreground-muted/45 focus:border-wax focus:outline-none transition-colors",
+                          hasAttemptedSubmit &&
+                            validationErrors.senderName &&
+                            "border-wax bg-wax/5",
+                        )}
+                      />
+                      {hasAttemptedSubmit && validationErrors.senderName && (
+                        <p className="text-xs text-wax font-mono">
+                          {validationErrors.senderName}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-start gap-2.5 pt-2 border-t border-manila-border text-xs font-letter text-foreground-muted">
+                      <Gift size={15} className="text-wax shrink-0 mt-0.5" />
+                      <div className="space-y-0.5">
+                        <p className="font-semibold text-foreground uppercase tracking-wider text-[10px]">
+                          {t("recipient.composer.surpriseTitle")}
+                        </p>
+                        <p className="leading-relaxed">
+                          {t("recipient.composer.surpriseNotice", {
+                            name: displayRecipientName,
+                            date: formattedDeliveryDate,
+                          })}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="archival-folder rounded-xs border border-manila-border px-3.5 py-2.5 text-xs font-letter text-foreground-muted flex items-center gap-2">
+                <Send size={13} className="text-ink shrink-0" />
+                <span>{t("recipient.composer.guestHint")}</span>
+              </div>
+            )}
+
             {specialDate && (
               <div className="archival-folder rounded-xs border border-manila-border border-l-4 border-l-wax p-4 flex items-start gap-3.5 animate-fade-in">
                 <div
@@ -483,7 +707,9 @@ export function LetterComposerForm({
                   selectedPrompt
                     ? ""
                     : specialDate?.letterPlaceholder ||
-                      t("letters.content_placeholder_form")
+                      (isToOther
+                        ? t("recipient.composer.contentPlaceholder")
+                        : t("letters.content_placeholder_form"))
                 }
                 rows={15}
                 minLength={80}
@@ -499,7 +725,13 @@ export function LetterComposerForm({
                 aria-live="polite"
                 aria-atomic="true"
               >
-                <span className="italic">{t("letters.only_you_can_see")}</span>
+                <span className="italic">
+                  {isToOther
+                    ? t("recipient.composer.contentPrivacyNote", {
+                        name: displayRecipientName,
+                      })
+                    : t("letters.only_you_can_see")}
+                </span>
                 <span id="char_counter">
                   {t("letters.min_chars_progress", {
                     count: form.content.length,
@@ -630,6 +862,18 @@ export function LetterComposerForm({
                   onChangeAnswer={handleChangeQuestionAnswer}
                 />
               )
+            ) : isToOther ? (
+              <div className="archival-folder rounded-xs p-5 space-y-2.5 border border-manila-border text-xs font-letter animate-fade-in">
+                <div className="flex items-center gap-2 text-ink">
+                  <Gift size={15} className="text-wax shrink-0" />
+                  <span className="font-semibold uppercase tracking-wider text-[11px] text-foreground">
+                    {t("recipient.composer.annexHiddenTitle")}
+                  </span>
+                </div>
+                <p className="text-foreground-muted leading-relaxed">
+                  {t("recipient.composer.annexHiddenDesc")}
+                </p>
+              </div>
             ) : (
               <>
                 <ArchivalAccordion
@@ -854,6 +1098,17 @@ export function LetterComposerForm({
               </span>
 
               <div className="space-y-2 border-t border-crease pt-2 text-foreground/80">
+                {isToOther && (
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="text-foreground-muted">
+                      {t("recipient.composer.summaryRecipientLabel")}:
+                    </span>
+                    <span className="font-semibold text-foreground truncate">
+                      {displayRecipientName}
+                    </span>
+                  </div>
+                )}
+
                 <div className="flex justify-between items-center">
                   <span className="text-foreground-muted">
                     {t("letters.summary_opening_label")}:
@@ -878,12 +1133,16 @@ export function LetterComposerForm({
                   </span>
                 </div>
 
-                <div className="flex justify-between items-center">
+                <div className="flex justify-between items-center gap-2">
                   <span className="text-foreground-muted">
                     {t("letters.summary_privacy_label")}:
                   </span>
-                  <span className="font-semibold text-foreground">
-                    {t("letters.only_you_can_see")}
+                  <span className="font-semibold text-foreground text-right">
+                    {isToOther
+                      ? t("recipient.composer.summaryPrivacyOther", {
+                          name: displayRecipientName,
+                        })
+                      : t("letters.only_you_can_see")}
                   </span>
                 </div>
               </div>
@@ -903,7 +1162,13 @@ export function LetterComposerForm({
                 <span>
                   {isSealing
                     ? t("composer.sealingButton")
-                    : t("letters.btn_save_letter")}
+                    : isToOther
+                      ? form.recipientName.trim()
+                        ? t("recipient.composer.submitButton", {
+                            name: form.recipientName.trim(),
+                          })
+                        : t("recipient.composer.submitButtonGeneric")
+                      : t("letters.btn_save_letter")}
                 </span>
               </button>
             </div>

@@ -16,6 +16,9 @@ import {
   Trash2,
   Check,
   X,
+  Send,
+  Inbox,
+  PenTool,
 } from "lucide-react";
 import { cn, formatLocaleDate } from "@/lib/utils";
 import { LetterStamp } from "@/components/stamps";
@@ -56,6 +59,7 @@ export default function LetterDetailPage({ params }: LetterPageProps) {
     getCapsuleById,
     repository,
     updateReality,
+    openCapsule,
     archiveCapsule,
     restoreCapsule,
     deleteCapsule,
@@ -89,6 +93,7 @@ export default function LetterDetailPage({ params }: LetterPageProps) {
   const [revealHappiness, setRevealHappiness] = useState(5);
   const [revealAnxiety, setRevealAnxiety] = useState(5);
   const [revealMotivation, setRevealMotivation] = useState(5);
+  const [isOpeningRecipient, setIsOpeningRecipient] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -127,13 +132,32 @@ export default function LetterDetailPage({ params }: LetterPageProps) {
   }
 
   const isSpecialDateLetter = Boolean(letter.specialDate);
+  const isRecipientLetter = Boolean(letter.isRecipientLetter);
+  const isSenderOfRecipient =
+    isRecipientLetter && letter.viewerRole !== "recipient";
+  const isRecipientViewer =
+    isRecipientLetter && letter.viewerRole === "recipient";
   const hasEmotionalSnapshot = Boolean(letter.emotionalSnapshot);
   const isLocked = letter.status === "pending";
   const isDeliveredNotRevealed =
     !isSpecialDateLetter &&
+    !isRecipientLetter &&
     (letter.status === "delivered" || letter.status === "opened") &&
     ((hasEmotionalSnapshot && letter.revealHappiness == null) ||
       !letter.isWaxBroken);
+
+  const handleOpenReceivedLetter = async () => {
+    setIsOpeningRecipient(true);
+    try {
+      try {
+        celebrate("reality-submitted");
+      } catch {}
+      const updated = await openCapsule(letter.id);
+      setLocalLetter(updated);
+    } finally {
+      setIsOpeningRecipient(false);
+    }
+  };
 
   const daysLeft = Math.max(
     0,
@@ -244,6 +268,11 @@ export default function LetterDetailPage({ params }: LetterPageProps) {
   }
 
   if (isLocked) {
+    const lockedRecipientName =
+      letter.recipientName?.trim() ||
+      letter.recipientEmail ||
+      t("recipient.someoneSpecial");
+
     return (
       <div className="max-w-7xl mx-auto py-4 font-ui animate-fade-in text-foreground">
         <div className="max-w-xl mx-auto py-8">
@@ -255,11 +284,26 @@ export default function LetterDetailPage({ params }: LetterPageProps) {
             </div>
 
             <div className="space-y-2">
+              {isSenderOfRecipient && (
+                <span className="postmark-stamp text-[10px] py-0.5 px-2.5 text-ink inline-block">
+                  {t("recipient.detail.sentBadge")}
+                </span>
+              )}
               <h1 className="font-serif-editorial text-3xl font-semibold text-foreground tracking-tight">
-                {t("reveal.lockedTitle")}
+                {isSenderOfRecipient
+                  ? t("recipient.detail.lockedForRecipientTitle", {
+                      name: lockedRecipientName,
+                    })
+                  : t("reveal.lockedTitle")}
               </h1>
               <p className="text-xs font-letter text-foreground-muted max-w-sm mx-auto leading-relaxed">
-                {t("reveal.lockedDesc", { email: letter.email })}
+                {isSenderOfRecipient
+                  ? t("recipient.detail.lockedForRecipientDesc", {
+                      name: lockedRecipientName,
+                      email: letter.recipientEmail || "",
+                      date: formattedScheduled,
+                    })
+                  : t("reveal.lockedDesc", { email: letter.email })}
               </p>
             </div>
 
@@ -292,11 +336,229 @@ export default function LetterDetailPage({ params }: LetterPageProps) {
                 className="border border-crease text-foreground-muted hover:text-ink hover:border-ink/40 rounded-xs px-4 text-xs font-medium uppercase tracking-wider font-letter inline-flex items-center gap-1.5 min-h-[44px] transition-colors cursor-pointer bg-transparent"
               >
                 <Archive size={14} />
-                <span>{t("reveal.archiveLetter")}</span>
+                <span>
+                  {isSenderOfRecipient
+                    ? t("recipient.dashboard.cancelDelivery")
+                    : t("reveal.archiveLetter")}
+                </span>
               </button>
             </div>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  if (isRecipientViewer && !letter.isWaxBroken && !letter.openedAt) {
+    const senderLabel = letter.senderName?.trim() || t("recipient.anonymous");
+    return (
+      <div className="max-w-7xl mx-auto py-4 font-ui animate-fade-in text-foreground">
+        <div className="max-w-xl mx-auto py-8">
+          <div className="paper-sheet rounded-xs p-8 sm:p-12 text-center space-y-7 border border-crease shadow-xs">
+            <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-letter text-foreground-muted">
+              <span className="postmark-stamp text-[10px] py-0.5 px-2.5">
+                {t("recipient.detail.receivedBadge")}
+              </span>
+              <span>№ {letter.docketNumber}</span>
+            </div>
+
+            <div className="relative select-none flex items-center justify-center py-2">
+              <button
+                type="button"
+                onClick={handleOpenReceivedLetter}
+                disabled={isOpeningRecipient}
+                aria-label={t("recipient.detail.breakSealButton")}
+                className="wax-seal w-24 h-24 rounded-full flex items-center justify-center text-on-wax shadow-md cursor-pointer hover:scale-105 active:scale-95 transition-transform"
+              >
+                <Unlock size={34} />
+              </button>
+            </div>
+
+            <div className="space-y-2.5">
+              <h1 className="font-serif-editorial text-3xl font-semibold text-foreground leading-tight">
+                {t("recipient.detail.receivedUnopenedTitle", {
+                  sender: senderLabel,
+                })}
+              </h1>
+              <p className="text-xs font-letter text-foreground-muted max-w-md mx-auto leading-relaxed">
+                {t("recipient.detail.receivedUnopenedDesc", {
+                  sender: senderLabel,
+                  createdDate: formattedCreated,
+                })}
+              </p>
+            </div>
+
+            <div className="pt-4 border-t border-crease flex flex-col sm:flex-row items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={handleOpenReceivedLetter}
+                disabled={isOpeningRecipient}
+                className="bg-wax hover:bg-wax-hover text-on-wax rounded-xs px-6 min-h-[44px] text-xs font-semibold uppercase tracking-widest font-letter inline-flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-colors"
+              >
+                <Unlock size={15} />
+                <span>
+                  {isOpeningRecipient
+                    ? t("recipient.detail.openingLetter")
+                    : t("recipient.detail.breakSealButton")}
+                </span>
+              </button>
+              <Link
+                href="/dashboard"
+                className="border border-crease text-foreground hover:bg-manila/50 rounded-xs px-5 text-xs font-medium uppercase tracking-wider font-letter inline-flex items-center gap-1.5 min-h-[44px] transition-colors"
+              >
+                <ArrowLeft size={14} />
+                <span>{t("reveal.backToVault")}</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (isRecipientLetter) {
+    const senderLabel = letter.senderName?.trim() || t("recipient.anonymous");
+    const recipientLabel =
+      letter.recipientName?.trim() ||
+      (isSenderOfRecipient ? letter.recipientEmail || "" : "");
+    const formattedDelivered = formatLocaleDate(
+      letter.deliveredAt || letter.scheduledAt,
+      locale,
+    );
+
+    return (
+      <div className="max-w-4xl mx-auto py-4 space-y-6 font-ui animate-fade-in text-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href="/dashboard"
+            className="border border-crease text-foreground hover:bg-manila/50 rounded-xs px-4 text-xs font-medium uppercase tracking-wider font-letter inline-flex items-center gap-1.5 min-h-[44px] transition-colors"
+          >
+            <ArrowLeft size={14} />
+            <span>{t("reveal.backToVault")}</span>
+          </Link>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {isRecipientViewer && (
+              <>
+                {!letter.recipientArchivedAt && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await archiveCapsule(letter.id);
+                      router.push("/dashboard");
+                    }}
+                    className="border border-crease text-foreground-muted hover:text-ink hover:border-ink/40 rounded-xs px-4 text-xs font-medium uppercase tracking-wider font-letter inline-flex items-center gap-1.5 min-h-[44px] transition-colors cursor-pointer bg-transparent"
+                  >
+                    <Archive size={14} />
+                    <span>{t("dashboard.archive")}</span>
+                  </button>
+                )}
+                <Link
+                  href="/letters/new?recipient=other"
+                  className="bg-wax hover:bg-wax-hover text-on-wax rounded-xs px-4 text-xs font-semibold uppercase tracking-wider font-letter inline-flex items-center gap-1.5 min-h-[44px] transition-colors"
+                >
+                  <PenTool size={14} />
+                  <span>{t("recipient.detail.writeBackCta")}</span>
+                </Link>
+              </>
+            )}
+          </div>
+        </div>
+
+        {isSenderOfRecipient && (
+          <div className="archival-folder rounded-xs border border-manila-border p-4 text-xs font-letter text-foreground-muted flex items-center gap-2.5">
+            <Send size={15} className="text-wax shrink-0" />
+            <span>
+              {t("recipient.detail.sentCopyNotice", {
+                name: recipientLabel || t("recipient.someoneSpecial"),
+                date: formattedDelivered,
+              })}
+            </span>
+          </div>
+        )}
+
+        <article className="paper-sheet rounded-xs border border-crease p-6 sm:p-10 space-y-6 shadow-xs">
+          <div className="flex items-start justify-between gap-4 border-b border-crease pb-5">
+            <div className="space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="postmark-stamp text-[10px] py-0.5 px-2.5 inline-flex items-center gap-1">
+                  {isSenderOfRecipient ? (
+                    <Send size={11} />
+                  ) : (
+                    <Inbox size={11} />
+                  )}
+                  <span>
+                    {isSenderOfRecipient
+                      ? t("recipient.detail.sentBadge")
+                      : t("recipient.detail.receivedBadge")}
+                  </span>
+                </span>
+                <span className="font-letter text-xs text-foreground-muted">
+                  № {letter.docketNumber}
+                </span>
+              </div>
+
+              <h1 className="font-serif-editorial text-2xl sm:text-3xl font-semibold text-foreground leading-tight break-words">
+                {letter.title}
+              </h1>
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-letter text-foreground-muted">
+                <span>
+                  {t("recipient.detail.fromLine", { sender: senderLabel })}
+                </span>
+                {recipientLabel && (
+                  <span>
+                    {t("recipient.detail.toLine", {
+                      recipient: recipientLabel,
+                    })}
+                    {isSenderOfRecipient &&
+                    letter.recipientEmail &&
+                    letter.recipientName?.trim()
+                      ? ` (${letter.recipientEmail})`
+                      : ""}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-letter text-foreground-muted">
+                <span>
+                  {t("reveal.written")}: {formattedCreated}
+                </span>
+                <span>
+                  {t("dashboard.deliveredOn")} {formattedDelivered}
+                </span>
+              </div>
+            </div>
+
+            {(letter.stamp || letter.stampId) && (
+              <div className="shrink-0">
+                <LetterStamp
+                  stamp={letter.stamp}
+                  stampId={letter.stampId}
+                  size="md"
+                  hasPostmark
+                  postmarkVariant="combo"
+                  postmarkDate={formattedDelivered}
+                  rotation={2}
+                />
+              </div>
+            )}
+          </div>
+
+          <div
+            data-ph-no-capture="true"
+            className="font-letter text-sm sm:text-base leading-loose text-foreground whitespace-pre-wrap break-words select-text"
+          >
+            {letter.content}
+          </div>
+        </article>
+
+        {letter.questionAnswers && letter.questionAnswers.length > 0 && (
+          <SpecialDateAnswersDisplay
+            specialDate={letter.specialDate ?? null}
+            questionAnswers={letter.questionAnswers}
+          />
+        )}
       </div>
     );
   }

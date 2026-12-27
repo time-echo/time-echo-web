@@ -47,6 +47,10 @@ function SuccessContent() {
   }, [existingCapsule, letterId, repository]);
 
   const capsule = existingCapsule || fetchedCapsule;
+  const isRecipientLetter = Boolean(capsule?.isRecipientLetter);
+  const recipientName =
+    capsule?.recipientName?.trim() ||
+    t("recipient.composer.surpriseDefaultName");
 
   const sealDateFormatted = formatLocaleDate(
     capsule?.createdAt || new Date().toISOString(),
@@ -66,19 +70,24 @@ function SuccessContent() {
       })
     : t("success.futureScheduledDate");
 
-  const recipientEmail = capsule?.email || t("landing.emailPlaceholder");
+  const senderEmail = capsule?.email || t("landing.emailPlaceholder");
+  const recipientEmail = capsule?.recipientEmail || senderEmail;
 
   return (
     <div className="max-w-md mx-auto py-12 px-4 font-ui animate-fade-in text-center text-foreground">
       <div className="paper-sheet rounded-xs border border-crease p-8 sm:p-10 space-y-8 relative overflow-hidden shadow-xs">
         <div className="space-y-4 relative">
           <h1 className="font-serif-editorial text-3xl font-semibold text-foreground leading-tight">
-            {t("success.title")}
+            {isRecipientLetter
+              ? t("recipient.success.title", { name: recipientName })
+              : t("success.title")}
           </h1>
           <p className="text-xs font-letter text-foreground-muted leading-relaxed">
             <span
               dangerouslySetInnerHTML={{
-                __html: t("success.description"),
+                __html: isRecipientLetter
+                  ? t("recipient.success.description", { name: recipientName })
+                  : t("success.description"),
               }}
             />{" "}
             <strong className="text-foreground font-semibold">
@@ -92,6 +101,14 @@ function SuccessContent() {
                 {`${t("success.seal")}: ${sealDateFormatted}`}
               </span>
             </div>
+            {isRecipientLetter && (
+              <div className="border-t border-dashed border-ink/20 pt-1.5 flex justify-between items-center gap-2 px-1 font-serif-editorial italic text-xs tracking-normal text-ink">
+                <span>{t("recipient.success.toLabel")}:</span>
+                <span className="font-semibold font-letter not-italic tracking-tight text-foreground truncate">
+                  {recipientName}
+                </span>
+              </div>
+            )}
             <div className="border-t border-dashed border-ink/20 pt-1.5 flex justify-between items-center px-1 font-serif-editorial italic text-xs tracking-normal text-ink">
               <span>{t("success.opening")}:</span>
               <span className="font-semibold font-letter not-italic tracking-tight text-foreground">
@@ -118,10 +135,18 @@ function SuccessContent() {
 
         <div className="archival-folder rounded-xs p-4 space-y-1.5 border border-manila-border text-left font-letter">
           <p className="text-[10px] font-semibold text-ink uppercase tracking-wider">
-            {t("success.nextTitle")}
+            {isRecipientLetter
+              ? t("recipient.success.nextTitle")
+              : t("success.nextTitle")}
           </p>
           <p className="text-xs text-foreground-muted leading-relaxed">
-            {t("success.nextDesc", { email: recipientEmail })}
+            {isRecipientLetter
+              ? t("recipient.success.nextDesc", {
+                  senderEmail,
+                  name: recipientName,
+                  recipientEmail,
+                })
+              : t("success.nextDesc", { email: senderEmail })}
           </p>
         </div>
 

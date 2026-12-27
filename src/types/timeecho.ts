@@ -1,6 +1,10 @@
 export type LetterStatus =
   "pending" | "queued" | "delivered" | "opened" | "archived";
 
+export type LetterViewerRole = "self" | "sender" | "recipient";
+
+export type RecipientMode = "self" | "other";
+
 export type PredictionCategory =
   | "city"
   | "salary"
@@ -79,6 +83,31 @@ export interface Letter {
   specialDate?: LetterSpecialDateSummary | null;
   questionAnswers?: LetterQuestionAnswer[];
   note?: string | null;
+  recipientEmail?: string | null;
+  recipientName?: string | null;
+  senderName?: string | null;
+  isRecipientLetter?: boolean;
+  viewerRole?: LetterViewerRole;
+  recipientArchivedAt?: string | null;
+}
+
+export interface SharedLetter {
+  docketNumber: string;
+  title: string;
+  content: string | null;
+  senderName: string | null;
+  recipientName: string | null;
+  scheduledAt: string;
+  deliveredAt: string | null;
+  openedAt: string | null;
+  isWaxBroken: boolean;
+  language: SupportedLanguage;
+  timezone: string;
+  createdAt: string;
+  stampId?: string | null;
+  stamp?: LetterStampInfo | null;
+  specialDate?: LetterSpecialDateSummary | null;
+  questionAnswers?: LetterQuestionAnswer[];
 }
 
 export interface UserPreferences {
@@ -106,6 +135,9 @@ export interface CreateLetterInput {
   language?: SupportedLanguage;
   stampId?: string | null;
   stamp_slug?: string | null;
+  recipientEmail?: string;
+  recipientName?: string;
+  senderName?: string;
   emotionalSnapshot?: {
     happinessLevel: number;
     anxietyLevel: number;

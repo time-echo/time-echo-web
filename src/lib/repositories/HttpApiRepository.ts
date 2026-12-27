@@ -1,6 +1,8 @@
 import { ICapsuleRepository } from "./ICapsuleRepository";
 import {
   Letter,
+  LetterViewerRole,
+  SharedLetter,
   CreateLetterInput,
   UpdateRealityInput,
   Prediction,
@@ -148,6 +150,80 @@ interface RawLetterResponse {
     position: number;
   }>;
   note?: string | null;
+  recipient_email?: string | null;
+  recipientEmail?: string | null;
+  recipient_name?: string | null;
+  recipientName?: string | null;
+  sender_name?: string | null;
+  senderName?: string | null;
+  is_recipient_letter?: boolean;
+  isRecipientLetter?: boolean;
+  viewer_role?: LetterViewerRole;
+  viewerRole?: LetterViewerRole;
+  recipient_archived_at?: string | null;
+  recipientArchivedAt?: string | null;
+}
+
+interface RawSharedLetterResponse {
+  docket_number?: string;
+  docketNumber?: string;
+  title: string;
+  content?: string | null;
+  sender_name?: string | null;
+  senderName?: string | null;
+  recipient_name?: string | null;
+  recipientName?: string | null;
+  scheduled_at?: string;
+  scheduledAt?: string;
+  delivered_at?: string | null;
+  deliveredAt?: string | null;
+  opened_at?: string | null;
+  openedAt?: string | null;
+  created_at?: string;
+  createdAt?: string;
+  language?: string;
+  timezone?: string;
+  is_wax_broken?: boolean;
+  isWaxBroken?: boolean;
+  stamp?: LetterStampInfo | null;
+  stamp_slug?: string | null;
+  stampSlug?: string | null;
+  stamp_id?: string | number | null;
+  stampId?: string | number | null;
+  special_date?: {
+    slug: string;
+    title: string;
+    category: SpecialDateCategory;
+    icon_svg?: string;
+    iconSvg?: string;
+  } | null;
+  specialDate?: {
+    slug: string;
+    title: string;
+    category: SpecialDateCategory;
+    icon_svg?: string;
+    iconSvg?: string;
+  } | null;
+  question_answers?: Array<{
+    id: string | number;
+    question_slug?: string;
+    questionSlug?: string;
+    question: string;
+    question_type?: SpecialDateQuestionType;
+    questionType?: SpecialDateQuestionType;
+    answer: QuestionAnswerPayload;
+    position: number;
+  }>;
+  questionAnswers?: Array<{
+    id: string | number;
+    question_slug?: string;
+    questionSlug?: string;
+    question: string;
+    question_type?: SpecialDateQuestionType;
+    questionType?: SpecialDateQuestionType;
+    answer: QuestionAnswerPayload;
+    position: number;
+  }>;
 }
 
 interface ApiErrorPayload {
@@ -312,6 +388,22 @@ export class HttpApiRepository implements ICapsuleRepository {
       }),
     );
 
+    const recipientEmail = data.recipientEmail ?? data.recipient_email ?? null;
+    const recipientName = data.recipientName ?? data.recipient_name ?? null;
+    const senderName = data.senderName ?? data.sender_name ?? null;
+    const isRecipientLetter =
+      data.isRecipientLetter !== undefined
+        ? Boolean(data.isRecipientLetter)
+        : data.is_recipient_letter !== undefined
+          ? Boolean(data.is_recipient_letter)
+          : Boolean(recipientEmail && recipientEmail !== data.email);
+    const viewerRole: LetterViewerRole =
+      data.viewerRole ||
+      data.viewer_role ||
+      (isRecipientLetter ? "sender" : "self");
+    const recipientArchivedAt =
+      data.recipientArchivedAt ?? data.recipient_archived_at ?? null;
+
     return {
       id: String(data.id),
       docketNumber,
@@ -339,15 +431,96 @@ export class HttpApiRepository implements ICapsuleRepository {
       specialDate,
       questionAnswers,
       note: data.note ?? null,
+      recipientEmail,
+      recipientName,
+      senderName,
+      isRecipientLetter,
+      viewerRole,
+      recipientArchivedAt,
+    };
+  }
+
+  private mapSharedResponseToDomain(
+    data: RawSharedLetterResponse,
+  ): SharedLetter {
+    const rawStamp = data.stamp;
+    let stamp: LetterStampInfo | null = null;
+    if (rawStamp && typeof rawStamp === "object" && rawStamp.slug) {
+      stamp = {
+        slug: rawStamp.slug,
+        name: rawStamp.name,
+        category_slug: rawStamp.category_slug || rawStamp.categorySlug || "",
+        categorySlug: rawStamp.categorySlug || rawStamp.category_slug || "",
+      };
+    }
+
+    const stampId =
+      stamp?.slug ||
+      data.stamp_slug ||
+      data.stampSlug ||
+      (data.stamp_id != null ? String(data.stamp_id) : null) ||
+      (data.stampId != null ? String(data.stampId) : null) ||
+      null;
+
+    const rawSpecialDate = data.specialDate ?? data.special_date ?? null;
+    const specialDate: LetterSpecialDateSummary | null = rawSpecialDate
+      ? {
+          slug: rawSpecialDate.slug,
+          title: rawSpecialDate.title,
+          category: rawSpecialDate.category,
+          iconSvg: rawSpecialDate.iconSvg || rawSpecialDate.icon_svg || "",
+        }
+      : null;
+
+    const rawQuestionAnswers =
+      data.questionAnswers ?? data.question_answers ?? [];
+    const questionAnswers: LetterQuestionAnswer[] = rawQuestionAnswers.map(
+      (qa) => ({
+        id: String(qa.id),
+        questionSlug: qa.questionSlug || qa.question_slug || "",
+        question: qa.question,
+        questionType: qa.questionType || qa.question_type || "textarea",
+        answer: qa.answer,
+        position: qa.position,
+      }),
+    );
+
+    const openedAt = data.openedAt ?? data.opened_at ?? null;
+    const isWaxBroken =
+      data.isWaxBroken !== undefined
+        ? Boolean(data.isWaxBroken)
+        : data.is_wax_broken !== undefined
+          ? Boolean(data.is_wax_broken)
+          : Boolean(openedAt);
+
+    return {
+      docketNumber: data.docketNumber || data.docket_number || "",
+      title: data.title,
+      content: data.content ?? null,
+      senderName: data.senderName ?? data.sender_name ?? null,
+      recipientName: data.recipientName ?? data.recipient_name ?? null,
+      scheduledAt:
+        data.scheduledAt || data.scheduled_at || new Date().toISOString(),
+      deliveredAt: data.deliveredAt ?? data.delivered_at ?? null,
+      openedAt,
+      isWaxBroken,
+      language: (data.language as SharedLetter["language"]) || "es",
+      timezone: data.timezone || "UTC",
+      createdAt: data.createdAt || data.created_at || new Date().toISOString(),
+      stampId,
+      stamp,
+      specialDate,
+      questionAnswers,
     };
   }
 
   private async request<T>(
     endpoint: string,
     options: RequestInit = {},
+    config?: { unauthenticated?: boolean },
   ): Promise<T> {
     const url = `${this.baseUrl}${endpoint}`;
-    const token = this.resolveToken();
+    const token = config?.unauthenticated ? null : this.resolveToken();
     const locale = this.resolveLocale();
 
     const headers: Record<string, string> = {
@@ -366,7 +539,7 @@ export class HttpApiRepository implements ICapsuleRepository {
     const res = await fetch(url, {
       ...options,
       headers,
-      credentials: "include",
+      credentials: config?.unauthenticated ? "same-origin" : "include",
     });
 
     if (!res.ok) {
@@ -415,12 +588,16 @@ export class HttpApiRepository implements ICapsuleRepository {
 
   async getAll(params?: {
     status?: string;
+    box?: string;
     page?: number;
     perPage?: number;
   }): Promise<Letter[]> {
     const queryParts: string[] = [];
     if (params?.status) {
       queryParts.push(`status=${encodeURIComponent(params.status)}`);
+    }
+    if (params?.box) {
+      queryParts.push(`box=${encodeURIComponent(params.box)}`);
     }
     if (params?.page) {
       queryParts.push(`page=${encodeURIComponent(params.page)}`);
@@ -454,6 +631,12 @@ export class HttpApiRepository implements ICapsuleRepository {
 
   async create(input: CreateLetterInput): Promise<Letter> {
     const stampSlug = input.stamp_slug || input.stampId || undefined;
+    const normalizedRecipientEmail = input.recipientEmail?.trim().toLowerCase();
+    const isRecipientLetter = Boolean(
+      normalizedRecipientEmail &&
+      normalizedRecipientEmail !== input.email.trim().toLowerCase(),
+    );
+
     const payload = {
       letter: {
         title: input.title,
@@ -469,7 +652,14 @@ export class HttpApiRepository implements ICapsuleRepository {
             : "UTC"),
         stamp_slug: stampSlug,
         special_date_slug: input.specialDateSlug || undefined,
-        ...(input.emotionalSnapshot
+        ...(isRecipientLetter
+          ? {
+              recipient_email: normalizedRecipientEmail,
+              recipient_name: input.recipientName?.trim() || undefined,
+              sender_name: input.senderName?.trim() || undefined,
+            }
+          : {}),
+        ...(!isRecipientLetter && input.emotionalSnapshot
           ? {
               emotional_snapshot_attributes: {
                 happiness_level: input.emotionalSnapshot.happinessLevel,
@@ -478,10 +668,12 @@ export class HttpApiRepository implements ICapsuleRepository {
               },
             }
           : {}),
-        predictions_attributes: input.predictions.map((p) => ({
-          category: p.category,
-          prediction: p.prediction,
-        })),
+        predictions_attributes: isRecipientLetter
+          ? []
+          : input.predictions.map((p) => ({
+              category: p.category,
+              prediction: p.prediction,
+            })),
         ...(input.questionAnswers && input.questionAnswers.length > 0
           ? {
               question_answers_attributes: input.questionAnswers.map((qa) => ({
@@ -815,5 +1007,41 @@ export class HttpApiRepository implements ICapsuleRepository {
     await this.request<void>(`/letters/${encodeURIComponent(id)}`, {
       method: "DELETE",
     });
+  }
+
+  async openLetter(id: string): Promise<Letter> {
+    const data = await this.request<RawLetterResponse>(
+      `/letters/${encodeURIComponent(id)}/open`,
+      {
+        method: "POST",
+      },
+    );
+
+    return this.mapResponseToDomain(data);
+  }
+
+  async getSharedByToken(token: string): Promise<SharedLetter | null> {
+    try {
+      const data = await this.request<RawSharedLetterResponse>(
+        `/shared-letters/${encodeURIComponent(token)}`,
+        { method: "GET" },
+        { unauthenticated: true },
+      );
+      return data ? this.mapSharedResponseToDomain(data) : null;
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) {
+        return null;
+      }
+      return null;
+    }
+  }
+
+  async openSharedByToken(token: string): Promise<SharedLetter> {
+    const data = await this.request<RawSharedLetterResponse>(
+      `/shared-letters/${encodeURIComponent(token)}/open`,
+      { method: "POST" },
+      { unauthenticated: true },
+    );
+    return this.mapSharedResponseToDomain(data);
   }
 }
