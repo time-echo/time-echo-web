@@ -3,6 +3,10 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLetterComposer, HorizonPreset } from "@/features/capsules";
+import {
+  clearPendingLetterDraft,
+  loadPendingLetterDraft,
+} from "../utils/pendingLetterDraft";
 import { ArchivalAccordion } from "@/components/ui/ArchivalAccordion";
 import { ArchivalLoader } from "@/components/ui/ArchivalLoader";
 import { ArchivalDatePicker } from "@/components/ui/ArchivalDatePicker";
@@ -164,6 +168,51 @@ export function LetterComposerForm({
   const [selectedPromptId, setSelectedPromptId] = useState<string | null>(null);
   const contentTextareaRef = useRef<HTMLTextAreaElement>(null);
   const hasTrackedCreationStart = useRef(false);
+  const hasRestoredPendingDraftRef = useRef(false);
+
+  useEffect(() => {
+    if (
+      hasRestoredPendingDraftRef.current ||
+      !isAuthenticated ||
+      Boolean(specialDate)
+    ) {
+      return;
+    }
+    let cancelled = false;
+
+    Promise.resolve().then(() => {
+      if (cancelled || hasRestoredPendingDraftRef.current) return;
+      hasRestoredPendingDraftRef.current = true;
+      const draft = loadPendingLetterDraft({ source: "landing" });
+      if (!draft || draft.recipientMode !== "other") return;
+
+      setField("recipientMode", "other");
+      if (draft.content) setField("content", draft.content);
+      if (draft.recipientName) setField("recipientName", draft.recipientName);
+      if (draft.recipientEmail)
+        setField("recipientEmail", draft.recipientEmail);
+      if (draft.senderName) setField("senderName", draft.senderName);
+      if (draft.stampId) {
+        setField("stampId", draft.stampId);
+        setField("stamp_slug", draft.stampId);
+      }
+      if (draft.selectedPromptId) {
+        setSelectedPromptId(draft.selectedPromptId);
+      }
+      if (draft.horizonPreset === "custom") {
+        setField("horizonPreset", "custom");
+        if (draft.scheduledAt && draft.scheduledAt >= minDate) {
+          setField("scheduledAt", draft.scheduledAt);
+        }
+      } else if (draft.horizonPreset) {
+        setHorizonPreset(draft.horizonPreset);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, specialDate, minDate, setField, setHorizonPreset]);
 
   const selectedPrompt = findInspiration(selectedPromptId);
 
@@ -250,6 +299,7 @@ export function LetterComposerForm({
             }
           : undefined,
       );
+      clearPendingLetterDraft();
       const nonEmptyPredictions =
         specialDate || isToOther
           ? 0

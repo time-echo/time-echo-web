@@ -36,7 +36,11 @@ import {
 } from "@/features/special-dates";
 import { useLetterFunnel } from "@/features/capsules/hooks/useLetterFunnel";
 import {
+  HorizonPreset,
   InspirationPromptLabel,
+  clearPendingLetterDraft,
+  loadPendingLetterDraft,
+  savePendingLetterDraft,
   useInspirationCatalog,
 } from "@/features/capsules";
 
@@ -212,11 +216,165 @@ export default function HomePage() {
 
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const contentTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const hasRestoredDraftRef = useRef(false);
+
+  const resolveScheduledDateAndPreset = (): {
+    scheduledAt: string;
+    horizonPreset: HorizonPreset;
+  } => {
+    if (showCustomDate) {
+      return {
+        scheduledAt: customDate || minCustomDate,
+        horizonPreset: "custom",
+      };
+    }
+    const days = selectedHorizonDays || 365;
+    const deliverDate = new Date();
+    deliverDate.setDate(deliverDate.getDate() + days);
+    const scheduledAt = `${deliverDate.getFullYear()}-${String(deliverDate.getMonth() + 1).padStart(2, "0")}-${String(deliverDate.getDate()).padStart(2, "0")}`;
+    const horizonPreset: HorizonPreset =
+      days === 180 ? "6m" : days === 1095 ? "3y" : days === 1825 ? "5y" : "1y";
+    return { scheduledAt, horizonPreset };
+  };
+
+  const persistCurrentDraft = () => {
+    const { scheduledAt, horizonPreset } = resolveScheduledDateAndPreset();
+    savePendingLetterDraft({
+      source: "landing",
+      recipientMode,
+      content,
+      recipientName,
+      recipientEmail,
+      senderName,
+      scheduledAt,
+      horizonPreset,
+      selectedHorizonDays,
+      showCustomDate,
+      stampId: selectedStampId,
+      selectedPromptId,
+    });
+  };
+
+  useEffect(() => {
+    if (hasRestoredDraftRef.current) return;
+    let cancelled = false;
+
+    Promise.resolve().then(() => {
+      if (cancelled || hasRestoredDraftRef.current) return;
+      hasRestoredDraftRef.current = true;
+      const draft = loadPendingLetterDraft({ source: "landing" });
+      if (!draft) return;
+
+      setRecipientMode(draft.recipientMode);
+      if (draft.content) setContent(draft.content);
+      if (draft.recipientName) setRecipientName(draft.recipientName);
+      if (draft.recipientEmail) setRecipientEmail(draft.recipientEmail);
+      if (draft.senderName) setSenderName(draft.senderName);
+      if (draft.stampId) setSelectedStampId(draft.stampId);
+      if (draft.selectedPromptId) setSelectedPromptId(draft.selectedPromptId);
+      if (draft.showCustomDate) {
+        setShowCustomDate(true);
+        setSelectedHorizonDays(0);
+        if (draft.scheduledAt && draft.scheduledAt >= minCustomDate) {
+          setCustomDate(draft.scheduledAt);
+        }
+      } else if (
+        typeof draft.selectedHorizonDays === "number" &&
+        draft.selectedHorizonDays > 0
+      ) {
+        setShowCustomDate(false);
+        setSelectedHorizonDays(draft.selectedHorizonDays);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [minCustomDate]);
+
+  useEffect(() => {
+    if (!hasRestoredDraftRef.current) return;
+    if (isAuthenticated || recipientMode !== "other") return;
+
+    const hasAnyInput = Boolean(
+      content.trim() ||
+      recipientName.trim() ||
+      recipientEmail.trim() ||
+      senderName.trim() ||
+      selectedStampId ||
+      selectedPromptId,
+    );
+    if (!hasAnyInput) return;
+
+    const { scheduledAt, horizonPreset } = (() => {
+      if (showCustomDate) {
+        return {
+          scheduledAt: customDate || minCustomDate,
+          horizonPreset: "custom" as HorizonPreset,
+        };
+      }
+      const days = selectedHorizonDays || 365;
+      const deliverDate = new Date();
+      deliverDate.setDate(deliverDate.getDate() + days);
+      const formatted = `${deliverDate.getFullYear()}-${String(deliverDate.getMonth() + 1).padStart(2, "0")}-${String(deliverDate.getDate()).padStart(2, "0")}`;
+      const preset: HorizonPreset =
+        days === 180
+          ? "6m"
+          : days === 1095
+            ? "3y"
+            : days === 1825
+              ? "5y"
+              : "1y";
+      return { scheduledAt: formatted, horizonPreset: preset };
+    })();
+
+    savePendingLetterDraft({
+      source: "landing",
+      recipientMode,
+      content,
+      recipientName,
+      recipientEmail,
+      senderName,
+      scheduledAt,
+      horizonPreset,
+      selectedHorizonDays,
+      showCustomDate,
+      stampId: selectedStampId,
+      selectedPromptId,
+    });
+  }, [
+    isAuthenticated,
+    recipientMode,
+    content,
+    recipientName,
+    recipientEmail,
+    senderName,
+    selectedHorizonDays,
+    showCustomDate,
+    customDate,
+    minCustomDate,
+    selectedStampId,
+    selectedPromptId,
+  ]);
+
+  const handleSignInToSend = () => {
+    funnel.trackSubmit(funnelSummary);
+    persistCurrentDraft();
+    const nextPath = "/";
+    setPostLoginRedirectCookie(nextPath);
+    router.push(`/login?next=${encodeURIComponent(nextPath)}`);
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setHasAttemptedSubmit(true);
     setSubmitError(null);
+
+    const isToOther = recipientMode === "other";
+    if (isToOther && !isAuthenticated) {
+      handleSignInToSend();
+      return;
+    }
 
     const words = content.trim()
       ? content.trim().split(/\s+/).filter(Boolean)
@@ -230,15 +388,7 @@ export default function HomePage() {
       return;
     }
 
-    const isToOther = recipientMode === "other";
     if (isToOther) {
-      if (!isAuthenticated) {
-        const nextPath = "/letters/new?recipient=other";
-        setPostLoginRedirectCookie(nextPath);
-        router.push(`/login?next=${encodeURIComponent(nextPath)}`);
-        return;
-      }
-
       const normalizedRecipientEmail = recipientEmail.trim().toLowerCase();
       if (!normalizedRecipientEmail) return;
       if (
@@ -352,12 +502,14 @@ export default function HomePage() {
         });
       }
 
+      clearPendingLetterDraft();
       router.push(
         `/letters/success?id=${encodeURIComponent(createdLetter.id)}`,
       );
     } catch (err) {
       if (err instanceof ApiError && err.status === 401 && isToOther) {
-        const nextPath = "/letters/new?recipient=other";
+        persistCurrentDraft();
+        const nextPath = "/";
         setPostLoginRedirectCookie(nextPath);
         router.push(`/login?next=${encodeURIComponent(nextPath)}`);
         return;
@@ -1059,9 +1211,13 @@ export default function HomePage() {
                           inputMode="email"
                         />
                         <button
-                          type="submit"
+                          type={isAuthenticated ? "submit" : "button"}
                           disabled={isSubmitting}
-                          onClick={() => funnel.trackSubmit(funnelSummary)}
+                          onClick={
+                            isAuthenticated
+                              ? () => funnel.trackSubmit(funnelSummary)
+                              : handleSignInToSend
+                          }
                           className={cn(
                             "bg-wax hover:bg-wax-hover text-on-wax rounded-xs px-6 py-3 text-xs font-semibold tracking-widest uppercase font-letter inline-flex items-center justify-center gap-2 border-none shadow-xs shrink-0 min-h-[44px] cursor-pointer transition-colors",
                             isSubmitting && "opacity-60 cursor-not-allowed",

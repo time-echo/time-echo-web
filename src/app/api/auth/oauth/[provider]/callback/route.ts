@@ -59,10 +59,19 @@ export async function GET(
       );
     }
 
+    const rawRedirectCookie = request.cookies.get(
+      REDIRECT_AFTER_LOGIN_COOKIE,
+    )?.value;
+    let decodedRedirectCookie: string | undefined;
+    if (rawRedirectCookie) {
+      try {
+        decodedRedirectCookie = decodeURIComponent(rawRedirectCookie);
+      } catch {
+        decodedRedirectCookie = rawRedirectCookie;
+      }
+    }
     const redirectAfterLogin =
-      sanitizeRedirectPath(
-        request.cookies.get(REDIRECT_AFTER_LOGIN_COOKIE)?.value,
-      ) || "/dashboard";
+      sanitizeRedirectPath(decodedRedirectCookie) || "/dashboard";
     const response = NextResponse.redirect(
       buildPublicUrl(redirectAfterLogin, request),
     );

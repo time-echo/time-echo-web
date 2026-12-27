@@ -5,6 +5,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTimeEcho } from "@/lib/context/TimeEchoContext";
 import { useAuth } from "@/lib/context/AuthContext";
+import {
+  getPendingDraftRedirectPath,
+  loadPendingLetterDraft,
+} from "@/features/capsules";
+import { setPostLoginRedirectCookie } from "@/lib/authRedirect";
 import { Globe, Mail, LogIn } from "lucide-react";
 
 export function ArchivalHeader() {
@@ -85,6 +90,14 @@ export function ArchivalHeader() {
           ) : (
             <Link
               href="/login"
+              onClick={() => {
+                const draft = loadPendingLetterDraft();
+                if (draft) {
+                  setPostLoginRedirectCookie(
+                    getPendingDraftRedirectPath(draft),
+                  );
+                }
+              }}
               className="bg-wax hover:bg-wax-hover text-on-wax rounded-xs px-3 sm:px-4 py-1.5 sm:py-2 min-h-[44px] inline-flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs font-semibold tracking-wider uppercase border-none cursor-pointer font-letter shadow-xs whitespace-nowrap shrink-0 transition-colors"
             >
               <LogIn size={14} />

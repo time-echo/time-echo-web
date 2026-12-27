@@ -36,3 +36,14 @@ export type {
   HorizonPreset,
   LetterComposerState,
 } from "./hooks/useLetterComposer";
+
+export {
+  savePendingLetterDraft,
+  loadPendingLetterDraft,
+  clearPendingLetterDraft,
+  getPendingDraftRedirectPath,
+} from "./utils/pendingLetterDraft";
+export type {
+  PendingLetterDraft,
+  PendingLetterDraftFilter,
+} from "./utils/pendingLetterDraft";

@@ -83,13 +83,17 @@ function SuccessContent() {
               : t("success.title")}
           </h1>
           <p className="text-xs font-letter text-foreground-muted leading-relaxed">
-            <span
-              dangerouslySetInnerHTML={{
-                __html: isRecipientLetter
-                  ? t("recipient.success.description", { name: recipientName })
-                  : t("success.description"),
-              }}
-            />{" "}
+            {isRecipientLetter ? (
+              <span>
+                {t("recipient.success.description", { name: recipientName })}
+              </span>
+            ) : (
+              <span
+                dangerouslySetInnerHTML={{
+                  __html: t("success.description"),
+                }}
+              />
+            )}{" "}
             <strong className="text-foreground font-semibold">
               {scheduledFormatted}
             </strong>

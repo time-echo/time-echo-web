@@ -1501,7 +1501,7 @@
     },
     "success": {
       "title": "Sellada para {name}",
-      "description": "Tu carta para <strong>{name}</strong> quedó sellada y programada para llegar el",
+      "description": "Tu carta para {name} quedó sellada y programada para llegar el",
       "toLabel": "Destinatario",
       "nextTitle": "Entrega sorpresa confirmada",
       "nextDesc": "Enviamos una confirmación sellada a tu correo ({senderEmail}). {name} ({recipientEmail}) solo recibirá el aviso en la fecha de entrega."
