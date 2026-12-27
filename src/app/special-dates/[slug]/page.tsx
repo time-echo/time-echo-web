@@ -1,6 +1,6 @@
 "use client";
 
-import React, { use, useState, useRef, useMemo } from "react";
+import React, { use, useState, useRef, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -24,6 +24,9 @@ import { ArchivalLoader } from "@/components/ui/ArchivalLoader";
 import { ArchivalDatePicker } from "@/components/ui/ArchivalDatePicker";
 import {
   InspirationPromptLabel,
+  clearPendingLetterDraft,
+  loadPendingLetterDraft,
+  savePendingLetterDraft,
   useInspirationCatalog,
 } from "@/features/capsules";
 import {
@@ -90,6 +93,7 @@ export default function SpecialDateLandingPage({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
   const contentTextareaRef = useRef<HTMLTextAreaElement>(null);
+  const restoredSlugRef = useRef<string | null>(null);
 
   const currentStamp = selectedStampId ? findStamp(selectedStampId) : undefined;
   const selectedPrompt = findInspiration(selectedPromptId);
@@ -99,6 +103,92 @@ export default function SpecialDateLandingPage({
       ? specialDate.occurrenceDate
       : minCustomDate;
   const deliveryDate = customDeliveryDate ?? defaultDeliveryDate;
+
+  useEffect(() => {
+    if (restoredSlugRef.current === slug) return;
+    let cancelled = false;
+
+    Promise.resolve().then(() => {
+      if (cancelled || restoredSlugRef.current === slug) return;
+      restoredSlugRef.current = slug;
+      const draft = loadPendingLetterDraft({
+        source: "special_date",
+        specialDateSlug: slug,
+      });
+      if (!draft) return;
+
+      setRecipientMode(draft.recipientMode);
+      if (draft.content) setContent(draft.content);
+      if (draft.recipientName) setRecipientName(draft.recipientName);
+      if (draft.recipientEmail) setRecipientEmail(draft.recipientEmail);
+      if (draft.senderName) setSenderName(draft.senderName);
+      if (draft.scheduledAt && draft.scheduledAt >= minCustomDate) {
+        setCustomDeliveryDate(draft.scheduledAt);
+      }
+      if (draft.stampId) setSelectedStampId(draft.stampId);
+      if (draft.selectedPromptId) setSelectedPromptId(draft.selectedPromptId);
+      if (
+        draft.questionDrafts &&
+        Object.keys(draft.questionDrafts).length > 0
+      ) {
+        setDrafts(draft.questionDrafts);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [slug, minCustomDate]);
+
+  useEffect(() => {
+    if (restoredSlugRef.current !== slug) return;
+    if (isAuthenticated || recipientMode !== "other") return;
+
+    const hasQuestionInput = Object.values(drafts).some((val) => {
+      if (Array.isArray(val)) return val.length > 0;
+      if (typeof val === "number") return true;
+      return typeof val === "string" && val.trim().length > 0;
+    });
+
+    const hasAnyInput = Boolean(
+      content.trim() ||
+      recipientName.trim() ||
+      recipientEmail.trim() ||
+      senderName.trim() ||
+      selectedStampId ||
+      selectedPromptId ||
+      hasQuestionInput,
+    );
+    if (!hasAnyInput) return;
+
+    savePendingLetterDraft({
+      source: "special_date",
+      specialDateSlug: slug,
+      recipientMode,
+      content,
+      recipientName,
+      recipientEmail,
+      senderName,
+      scheduledAt: deliveryDate,
+      horizonPreset: "custom",
+      showCustomDate: true,
+      stampId: selectedStampId,
+      selectedPromptId,
+      questionDrafts: drafts,
+    });
+  }, [
+    slug,
+    isAuthenticated,
+    recipientMode,
+    content,
+    recipientName,
+    recipientEmail,
+    senderName,
+    deliveryDate,
+    selectedStampId,
+    selectedPromptId,
+    drafts,
+  ]);
 
   const effectiveDrafts = useMemo(
     () =>
@@ -166,10 +256,41 @@ export default function SpecialDateLandingPage({
     textarea.focus({ preventScroll: true });
   };
 
+  const persistSpecialDateDraft = () => {
+    savePendingLetterDraft({
+      source: "special_date",
+      specialDateSlug: slug,
+      recipientMode,
+      content,
+      recipientName,
+      recipientEmail,
+      senderName,
+      scheduledAt: deliveryDate,
+      horizonPreset: "custom",
+      showCustomDate: true,
+      stampId: selectedStampId,
+      selectedPromptId,
+      questionDrafts: drafts,
+    });
+  };
+
+  const handleSignInToSend = () => {
+    persistSpecialDateDraft();
+    const nextPath = `/special-dates/${slug}`;
+    setPostLoginRedirectCookie(nextPath);
+    router.push(`/login?next=${encodeURIComponent(nextPath)}`);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setHasAttemptedSubmit(true);
     setSubmitError(null);
+
+    const isToOther = recipientMode === "other";
+    if (isToOther && !isAuthenticated) {
+      handleSignInToSend();
+      return;
+    }
 
     const words = content.trim()
       ? content.trim().split(/\s+/).filter(Boolean)
@@ -183,15 +304,7 @@ export default function SpecialDateLandingPage({
       return;
     }
 
-    const isToOther = recipientMode === "other";
     if (isToOther) {
-      if (!isAuthenticated) {
-        const nextPath = `/special-dates/${slug}`;
-        setPostLoginRedirectCookie(nextPath);
-        router.push(`/login?next=${encodeURIComponent(nextPath)}`);
-        return;
-      }
-
       const normalizedRecipientEmail = recipientEmail.trim().toLowerCase();
       if (!normalizedRecipientEmail) return;
       if (
@@ -238,11 +351,13 @@ export default function SpecialDateLandingPage({
         questionAnswers,
       });
 
+      clearPendingLetterDraft();
       router.push(
         `/letters/success?id=${encodeURIComponent(createdLetter.id)}`,
       );
     } catch (err) {
       if (err instanceof ApiError && err.status === 401 && isToOther) {
+        persistSpecialDateDraft();
         const nextPath = `/special-dates/${slug}`;
         setPostLoginRedirectCookie(nextPath);
         router.push(`/login?next=${encodeURIComponent(nextPath)}`);
@@ -704,8 +819,11 @@ export default function SpecialDateLandingPage({
                           inputMode="email"
                         />
                         <button
-                          type="submit"
+                          type={isAuthenticated ? "submit" : "button"}
                           disabled={isSubmitting}
+                          onClick={
+                            isAuthenticated ? undefined : handleSignInToSend
+                          }
                           className={cn(
                             "bg-wax hover:bg-wax-hover text-on-wax rounded-xs px-6 py-3 text-xs font-semibold tracking-widest uppercase font-letter inline-flex items-center justify-center gap-2 border-none shadow-xs shrink-0 min-h-[44px] cursor-pointer transition-colors",
                             isSubmitting && "opacity-60 cursor-not-allowed",

@@ -1501,7 +1501,7 @@
     },
     "success": {
       "title": "Sealed for {name}",
-      "description": "Your letter for <strong>{name}</strong> is sealed and scheduled to arrive on",
+      "description": "Your letter for {name} is sealed and scheduled to arrive on",
       "toLabel": "Recipient",
       "nextTitle": "Surprise Delivery Confirmed",
       "nextDesc": "We sent a stamped confirmation to your email ({senderEmail}). {name} ({recipientEmail}) will only be notified on the delivery date."
