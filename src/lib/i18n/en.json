@@ -1490,8 +1490,10 @@
       "annexHiddenDesc": "Predictions and emotional snapshots are reserved for letters to your future self. Your recipient will receive your letter, stamp, and any Special Date reflections.",
       "errors": {
         "recipientNameRequired": "Please enter the recipient's name.",
-        "recipientNameLength": "Recipient name must be 80 characters or fewer.",
+        "recipientNameLength": "Recipient name must be 50 characters or fewer.",
+        "senderNameLength": "Your name must be 50 characters or fewer.",
         "recipientEmailRequired": "Please enter the recipient's email address.",
+        "recipientEmailLength": "Recipient email must be 254 characters or fewer.",
         "recipientEmailInvalid": "Please enter a valid recipient email address.",
         "recipientEmailSameAsSelf": "Recipient email must be different from your own. Switch to 'To Myself' instead.",
         "senderNameRequired": "Please enter your name so the recipient knows who wrote this."

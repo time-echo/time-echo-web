@@ -983,12 +983,17 @@ export default function HomePage() {
                   <div className="archival-folder rounded-xs border border-manila-border p-4 space-y-3.5 animate-fade-in">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                       <div className="space-y-1">
-                        <label
-                          htmlFor="landing-recipient-name"
-                          className="text-[11px] font-letter uppercase tracking-wider font-semibold text-foreground-muted block"
-                        >
-                          {t("recipient.composer.recipientNameLabel")}
-                        </label>
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor="landing-recipient-name"
+                            className="text-[11px] font-letter uppercase tracking-wider font-semibold text-foreground-muted block"
+                          >
+                            {t("recipient.composer.recipientNameLabel")}
+                          </label>
+                          <span className="text-[10px] font-letter text-foreground-muted">
+                            {recipientName.length} / 50
+                          </span>
+                        </div>
                         <input
                           id="landing-recipient-name"
                           type="text"
@@ -997,19 +1002,24 @@ export default function HomePage() {
                           placeholder={t(
                             "recipient.composer.recipientNamePlaceholder",
                           )}
-                          maxLength={80}
+                          maxLength={50}
                           data-ph-no-capture="true"
                           className="w-full paper-sheet border border-crease rounded-xs px-3 py-2.5 min-h-[44px] text-base sm:text-xs font-letter text-foreground placeholder:text-foreground-muted/50 focus:border-wax focus:outline-none"
                         />
                       </div>
 
                       <div className="space-y-1">
-                        <label
-                          htmlFor="landing-sender-name"
-                          className="text-[11px] font-letter uppercase tracking-wider font-semibold text-foreground-muted block"
-                        >
-                          {t("recipient.composer.senderNameLabel")}
-                        </label>
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor="landing-sender-name"
+                            className="text-[11px] font-letter uppercase tracking-wider font-semibold text-foreground-muted block"
+                          >
+                            {t("recipient.composer.senderNameLabel")}
+                          </label>
+                          <span className="text-[10px] font-letter text-foreground-muted">
+                            {senderName.length} / 50
+                          </span>
+                        </div>
                         <input
                           id="landing-sender-name"
                           type="text"
@@ -1018,7 +1028,7 @@ export default function HomePage() {
                           placeholder={t(
                             "recipient.composer.senderNamePlaceholder",
                           )}
-                          maxLength={80}
+                          maxLength={50}
                           data-ph-no-capture="true"
                           className="w-full paper-sheet border border-crease rounded-xs px-3 py-2.5 min-h-[44px] text-base sm:text-xs font-letter text-foreground placeholder:text-foreground-muted/50 focus:border-wax focus:outline-none"
                         />
@@ -1041,6 +1051,7 @@ export default function HomePage() {
                           placeholder={t(
                             "recipient.composer.recipientEmailPlaceholder",
                           )}
+                          maxLength={254}
                           required
                           data-ph-no-capture="true"
                           className="w-full paper-sheet rounded-xs px-3.5 py-2.5 text-base sm:text-xs font-letter text-foreground border border-crease placeholder:text-foreground-muted focus:border-wax focus:outline-none min-h-[44px]"

@@ -459,12 +459,17 @@ export function LetterComposerForm({
                   <div className="archival-folder rounded-xs border border-manila-border p-4 sm:p-5 space-y-4 animate-fade-in">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="space-y-1.5">
-                        <label
-                          htmlFor="recipient-name-input"
-                          className="text-[11px] font-letter uppercase tracking-wider font-semibold text-foreground-muted block"
-                        >
-                          {t("recipient.composer.recipientNameLabel")}
-                        </label>
+                        <div className="flex items-center justify-between gap-2">
+                          <label
+                            htmlFor="recipient-name-input"
+                            className="text-[11px] font-letter uppercase tracking-wider font-semibold text-foreground-muted block"
+                          >
+                            {t("recipient.composer.recipientNameLabel")}
+                          </label>
+                          <span className="text-[10px] font-letter text-foreground-muted">
+                            {form.recipientName.length} / 50
+                          </span>
+                        </div>
                         <input
                           id="recipient-name-input"
                           type="text"
@@ -475,7 +480,7 @@ export function LetterComposerForm({
                           placeholder={t(
                             "recipient.composer.recipientNamePlaceholder",
                           )}
-                          maxLength={80}
+                          maxLength={50}
                           data-ph-no-capture="true"
                           className={cn(
                             "w-full paper-sheet border border-crease rounded-xs px-3 py-2.5 text-xs font-letter text-foreground placeholder:text-foreground-muted/45 focus:border-wax focus:outline-none transition-colors",
@@ -509,6 +514,7 @@ export function LetterComposerForm({
                           placeholder={t(
                             "recipient.composer.recipientEmailPlaceholder",
                           )}
+                          maxLength={254}
                           required
                           data-ph-no-capture="true"
                           className={cn(
@@ -528,12 +534,17 @@ export function LetterComposerForm({
                     </div>
 
                     <div className="space-y-1.5">
-                      <label
-                        htmlFor="sender-name-input"
-                        className="text-[11px] font-letter uppercase tracking-wider font-semibold text-foreground-muted block"
-                      >
-                        {t("recipient.composer.senderNameLabel")}
-                      </label>
+                      <div className="flex items-center justify-between gap-2">
+                        <label
+                          htmlFor="sender-name-input"
+                          className="text-[11px] font-letter uppercase tracking-wider font-semibold text-foreground-muted block"
+                        >
+                          {t("recipient.composer.senderNameLabel")}
+                        </label>
+                        <span className="text-[10px] font-letter text-foreground-muted">
+                          {form.senderName.length} / 50
+                        </span>
+                      </div>
                       <input
                         id="sender-name-input"
                         type="text"
@@ -542,7 +553,7 @@ export function LetterComposerForm({
                         placeholder={t(
                           "recipient.composer.senderNamePlaceholder",
                         )}
-                        maxLength={80}
+                        maxLength={50}
                         data-ph-no-capture="true"
                         className={cn(
                           "w-full paper-sheet border border-crease rounded-xs px-3 py-2.5 text-xs font-letter text-foreground placeholder:text-foreground-muted/45 focus:border-wax focus:outline-none transition-colors",

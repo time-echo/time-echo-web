@@ -93,7 +93,6 @@ export default function LetterDetailPage({ params }: LetterPageProps) {
   const [revealHappiness, setRevealHappiness] = useState(5);
   const [revealAnxiety, setRevealAnxiety] = useState(5);
   const [revealMotivation, setRevealMotivation] = useState(5);
-  const [isOpeningRecipient, setIsOpeningRecipient] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -127,6 +126,33 @@ export default function LetterDetailPage({ params }: LetterPageProps) {
 
   const letter = localLetter || contextLetter;
 
+  useEffect(() => {
+    if (!letter || letter.openedAt) return;
+
+    if (letter.isRecipientLetter && letter.viewerRole === "recipient") {
+      openCapsule(letter.id)
+        .then((updated) => setLocalLetter(updated))
+        .catch(() => {});
+      return;
+    }
+
+    const isDeliveredSelfWithoutReflection =
+      !letter.isRecipientLetter &&
+      (letter.status === "delivered" || letter.status === "opened") &&
+      !letter.emotionalSnapshot &&
+      (letter.predictions || []).length === 0;
+
+    if (isDeliveredSelfWithoutReflection) {
+      updateReality({
+        id: letter.id,
+        isWaxBroken: true,
+        openedAt: new Date().toISOString(),
+      })
+        .then((updated) => setLocalLetter(updated))
+        .catch(() => {});
+    }
+  }, [letter, openCapsule, updateReality]);
+
   if (isLoading || !letter) {
     return <LetterDetailSkeleton />;
   }
@@ -138,26 +164,16 @@ export default function LetterDetailPage({ params }: LetterPageProps) {
   const isRecipientViewer =
     isRecipientLetter && letter.viewerRole === "recipient";
   const hasEmotionalSnapshot = Boolean(letter.emotionalSnapshot);
+  const hasPredictions = (letter.predictions || []).length > 0;
+  const hasReflectionContent = hasPredictions || hasEmotionalSnapshot;
   const isLocked = letter.status === "pending";
   const isDeliveredNotRevealed =
     !isSpecialDateLetter &&
     !isRecipientLetter &&
+    hasReflectionContent &&
     (letter.status === "delivered" || letter.status === "opened") &&
     ((hasEmotionalSnapshot && letter.revealHappiness == null) ||
       !letter.isWaxBroken);
-
-  const handleOpenReceivedLetter = async () => {
-    setIsOpeningRecipient(true);
-    try {
-      try {
-        celebrate("reality-submitted");
-      } catch {}
-      const updated = await openCapsule(letter.id);
-      setLocalLetter(updated);
-    } finally {
-      setIsOpeningRecipient(false);
-    }
-  };
 
   const daysLeft = Math.max(
     0,
@@ -349,73 +365,6 @@ export default function LetterDetailPage({ params }: LetterPageProps) {
     );
   }
 
-  if (isRecipientViewer && !letter.isWaxBroken && !letter.openedAt) {
-    const senderLabel = letter.senderName?.trim() || t("recipient.anonymous");
-    return (
-      <div className="max-w-7xl mx-auto py-4 font-ui animate-fade-in text-foreground">
-        <div className="max-w-xl mx-auto py-8">
-          <div className="paper-sheet rounded-xs p-8 sm:p-12 text-center space-y-7 border border-crease shadow-xs">
-            <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-letter text-foreground-muted">
-              <span className="postmark-stamp text-[10px] py-0.5 px-2.5">
-                {t("recipient.detail.receivedBadge")}
-              </span>
-              <span>№ {letter.docketNumber}</span>
-            </div>
-
-            <div className="relative select-none flex items-center justify-center py-2">
-              <button
-                type="button"
-                onClick={handleOpenReceivedLetter}
-                disabled={isOpeningRecipient}
-                aria-label={t("recipient.detail.breakSealButton")}
-                className="wax-seal w-24 h-24 rounded-full flex items-center justify-center text-on-wax shadow-md cursor-pointer hover:scale-105 active:scale-95 transition-transform"
-              >
-                <Unlock size={34} />
-              </button>
-            </div>
-
-            <div className="space-y-2.5">
-              <h1 className="font-serif-editorial text-3xl font-semibold text-foreground leading-tight">
-                {t("recipient.detail.receivedUnopenedTitle", {
-                  sender: senderLabel,
-                })}
-              </h1>
-              <p className="text-xs font-letter text-foreground-muted max-w-md mx-auto leading-relaxed">
-                {t("recipient.detail.receivedUnopenedDesc", {
-                  sender: senderLabel,
-                  createdDate: formattedCreated,
-                })}
-              </p>
-            </div>
-
-            <div className="pt-4 border-t border-crease flex flex-col sm:flex-row items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={handleOpenReceivedLetter}
-                disabled={isOpeningRecipient}
-                className="bg-wax hover:bg-wax-hover text-on-wax rounded-xs px-6 min-h-[44px] text-xs font-semibold uppercase tracking-widest font-letter inline-flex items-center justify-center gap-2 shadow-xs cursor-pointer transition-colors"
-              >
-                <Unlock size={15} />
-                <span>
-                  {isOpeningRecipient
-                    ? t("recipient.detail.openingLetter")
-                    : t("recipient.detail.breakSealButton")}
-                </span>
-              </button>
-              <Link
-                href="/dashboard"
-                className="border border-crease text-foreground hover:bg-manila/50 rounded-xs px-5 text-xs font-medium uppercase tracking-wider font-letter inline-flex items-center gap-1.5 min-h-[44px] transition-colors"
-              >
-                <ArrowLeft size={14} />
-                <span>{t("reveal.backToVault")}</span>
-              </Link>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   if (isRecipientLetter) {
     const senderLabel = letter.senderName?.trim() || t("recipient.anonymous");
     const recipientLabel =
@@ -564,79 +513,6 @@ export default function LetterDetailPage({ params }: LetterPageProps) {
   }
 
   if (isDeliveredNotRevealed) {
-    const hasPredictions = (letter.predictions || []).length > 0;
-    const hasReflectionContent = hasPredictions || hasEmotionalSnapshot;
-
-    if (!hasReflectionContent) {
-      return (
-        <div className="max-w-7xl mx-auto py-4 font-ui animate-fade-in text-foreground">
-          <div className="max-w-xl mx-auto py-6 sm:py-10">
-            <form onSubmit={handleRealitySubmit}>
-              <div className="paper-sheet rounded-xs p-8 sm:p-12 text-center space-y-7 border border-crease shadow-xs">
-                <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] font-letter text-foreground-muted">
-                  <span className="postmark-stamp text-[10px] py-0.5 px-2.5">
-                    {t("reveal.capsuleUnlockedTitle")}
-                  </span>
-                  <span>
-                    {t("reveal.written")}: {formattedCreated}
-                  </span>
-                </div>
-
-                <div className="relative select-none flex items-center justify-center py-2">
-                  <div className="wax-seal w-20 h-20 rounded-full flex items-center justify-center text-on-wax animate-seal-left">
-                    <Unlock size={28} />
-                  </div>
-                </div>
-
-                <div className="space-y-2.5">
-                  <h1 className="font-serif-editorial text-3xl font-semibold text-foreground leading-tight">
-                    {t("reveal.unlockedAwaits")}
-                  </h1>
-                  <p className="font-serif-editorial italic text-lg text-ink">
-                    &ldquo;{letter.title}&rdquo;
-                  </p>
-                  <p className="text-xs font-letter text-foreground-muted max-w-md mx-auto leading-relaxed">
-                    {t("reveal.simpleUnlockedDesc")}
-                  </p>
-                </div>
-
-                <div className="pt-4 border-t border-crease space-y-3">
-                  <button
-                    type="submit"
-                    className="w-full bg-wax hover:bg-wax-hover text-on-wax rounded-xs py-3.5 px-6 text-xs font-semibold tracking-widest uppercase border-none cursor-pointer min-h-[46px] shadow-xs font-letter inline-flex items-center justify-center gap-2 transition-colors"
-                  >
-                    <Unlock size={16} />
-                    <span>{t("reveal.openMyLetter")}</span>
-                  </button>
-
-                  <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-                    <Link
-                      href="/dashboard"
-                      className="border border-crease text-foreground hover:bg-manila/50 rounded-xs px-4 text-xs font-medium uppercase tracking-wider font-letter inline-flex items-center gap-1.5 min-h-[44px] transition-colors"
-                    >
-                      <ArrowLeft size={14} />
-                      <span>{t("reveal.backToVault")}</span>
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await archiveCapsule(letter.id);
-                        router.push("/dashboard");
-                      }}
-                      className="border border-crease text-foreground-muted hover:text-ink hover:border-ink/40 hover:bg-manila/40 rounded-xs px-4 text-xs font-medium uppercase tracking-wider font-letter inline-flex items-center gap-1.5 min-h-[44px] transition-colors cursor-pointer bg-transparent"
-                    >
-                      <Archive size={14} />
-                      <span>{t("reveal.archiveLetter")}</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      );
-    }
-
     return (
       <div className="max-w-5xl mx-auto py-4 font-ui animate-fade-in text-foreground">
         <form onSubmit={handleRealitySubmit} className="space-y-8">

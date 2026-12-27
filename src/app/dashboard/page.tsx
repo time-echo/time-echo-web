@@ -676,8 +676,10 @@ export default function DashboardPage() {
                           href={`/letters/${letter.id}`}
                           className="bg-wax hover:bg-wax-hover text-on-wax rounded-xs px-5 min-h-[44px] text-xs font-medium tracking-wider uppercase font-letter inline-flex items-center justify-center gap-2 shadow-xs hover:shadow transition-all active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-wax"
                         >
-                          <Unlock size={14} />
-                          <span>{t("recipient.dashboard.breakWaxSeal")}</span>
+                          <Eye size={14} />
+                          <span>
+                            {t("recipient.dashboard.readReceivedLetter")}
+                          </span>
                         </Link>
                       ) : isReceivedFromOther ? (
                         <Link
@@ -689,7 +691,10 @@ export default function DashboardPage() {
                             {t("recipient.dashboard.readReceivedLetter")}
                           </span>
                         </Link>
-                      ) : isSpecialDateLetter ? (
+                      ) : isSpecialDateLetter ||
+                        (!letter.emotionalSnapshot &&
+                          (!letter.predictions ||
+                            letter.predictions.length === 0)) ? (
                         <Link
                           href={`/letters/${letter.id}`}
                           className="border border-crease text-foreground hover:bg-manila/60 hover:border-wax/50 rounded-xs px-5 min-h-[44px] text-xs font-medium tracking-wider uppercase font-letter inline-flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-wax"

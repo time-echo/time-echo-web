@@ -1490,8 +1490,10 @@
       "annexHiddenDesc": "Las predicciones y el registro emocional están reservados para cartas a tu yo del futuro. Tu destinatario recibirá tu carta, la estampilla y las reflexiones de Fecha Especial si las elegiste.",
       "errors": {
         "recipientNameRequired": "Por favor ingresa el nombre del destinatario.",
-        "recipientNameLength": "El nombre del destinatario debe tener máximo 80 caracteres.",
+        "recipientNameLength": "El nombre del destinatario debe tener máximo 50 caracteres.",
+        "senderNameLength": "Tu nombre debe tener máximo 50 caracteres.",
         "recipientEmailRequired": "Por favor ingresa el correo del destinatario.",
+        "recipientEmailLength": "El correo del destinatario debe tener máximo 254 caracteres.",
         "recipientEmailInvalid": "Por favor ingresa un correo de destinatario válido.",
         "recipientEmailSameAsSelf": "El correo debe ser distinto al tuyo. Cambia a «Para mí» si es para ti.",
         "senderNameRequired": "Por favor ingresa tu nombre para que sepan quién les escribe."
