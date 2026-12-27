@@ -14,7 +14,8 @@ export interface DetailedAnalyticsResult extends AnalyticsMetrics {
 export function calculateAnalyticsMetrics(
   letters: Letter[],
 ): DetailedAnalyticsResult {
-  const totalLetters = letters.length;
+  const selfLetters = letters.filter((letter) => !letter.isRecipientLetter);
+  const totalLetters = selfLetters.length;
 
   let inTransitCount = 0;
   let deliveredCount = 0;
@@ -38,7 +39,7 @@ export function calculateAnalyticsMetrics(
   let sumRevealMotivation = 0;
   let revealCount = 0;
 
-  for (const letter of letters) {
+  for (const letter of selfLetters) {
     switch (letter.status) {
       case "pending":
         inTransitCount++;

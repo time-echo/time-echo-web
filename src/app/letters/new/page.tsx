@@ -54,6 +54,7 @@ export default function NewLetterPage() {
 
       <LetterComposerForm
         key={selectedSpecialDateSlug ?? "standard"}
+        isAuthenticated={isAuthenticated}
         specialDate={activeSpecialDate}
         specialDateQuestions={activeQuestions}
         isLoadingSpecialDateQuestions={

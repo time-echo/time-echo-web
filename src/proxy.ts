@@ -18,6 +18,7 @@ const PUBLIC_PATHS = [
   "/privacy",
   "/special-dates",
   "/letters/success",
+  "/letters/shared",
 ];
 
 function isPublicPath(pathname: string): boolean {

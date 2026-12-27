@@ -13,6 +13,7 @@ import React, {
 import { useRouter } from "next/navigation";
 import {
   Letter,
+  SharedLetter,
   CreateLetterInput,
   UpdateRealityInput,
   SupportedLanguage,
@@ -157,6 +158,9 @@ function addUnlockedStamp(id: string) {
 
 interface TimeEchoContextValue {
   capsules: Letter[];
+  selfCapsules: Letter[];
+  sentCapsules: Letter[];
+  receivedCapsules: Letter[];
   isLoading: boolean;
   error: string | null;
   locale: SupportedLanguage;
@@ -170,6 +174,9 @@ interface TimeEchoContextValue {
   createCapsule: (input: CreateLetterInput) => Promise<Letter>;
   updateReality: (input: UpdateRealityInput) => Promise<Letter>;
   updateLetterNote: (id: string, note: string | null) => Promise<Letter>;
+  openCapsule: (id: string) => Promise<Letter>;
+  getSharedByToken: (token: string) => Promise<SharedLetter | null>;
+  openSharedByToken: (token: string) => Promise<SharedLetter>;
   archiveCapsule: (id: string) => Promise<Letter>;
   restoreCapsule: (id: string) => Promise<Letter>;
   deleteCapsule: (id: string) => Promise<void>;
@@ -488,6 +495,67 @@ export function TimeEchoProvider({
     [updateReality],
   );
 
+  const openCapsule = useCallback(
+    async (id: string): Promise<Letter> => {
+      if (!repository.openLetter) {
+        return breakWaxSeal(id);
+      }
+      setError(null);
+      try {
+        const updated = await repository.openLetter(id);
+        setCapsules((prev) =>
+          prev.map((item) => (item.id === updated.id ? updated : item)),
+        );
+        return updated;
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : t("common.errors.updateReality");
+        setError(msg);
+        throw err;
+      }
+    },
+    [repository, breakWaxSeal, t],
+  );
+
+  const getSharedByToken = useCallback(
+    async (token: string): Promise<SharedLetter | null> => {
+      if (!repository.getSharedByToken) return null;
+      return repository.getSharedByToken(token);
+    },
+    [repository],
+  );
+
+  const openSharedByToken = useCallback(
+    async (token: string): Promise<SharedLetter> => {
+      if (!repository.openSharedByToken) {
+        throw new Error("Shared letter opening is not supported.");
+      }
+      return repository.openSharedByToken(token);
+    },
+    [repository],
+  );
+
+  const selfCapsules = useMemo(
+    () => capsules.filter((c) => !c.isRecipientLetter),
+    [capsules],
+  );
+
+  const sentCapsules = useMemo(
+    () =>
+      capsules.filter(
+        (c) => Boolean(c.isRecipientLetter) && c.viewerRole !== "recipient",
+      ),
+    [capsules],
+  );
+
+  const receivedCapsules = useMemo(
+    () =>
+      capsules.filter(
+        (c) => Boolean(c.isRecipientLetter) && c.viewerRole === "recipient",
+      ),
+    [capsules],
+  );
+
   const resetVault = useCallback(async () => {
     setCapsules([]);
   }, []);
@@ -495,6 +563,9 @@ export function TimeEchoProvider({
   const value = useMemo<TimeEchoContextValue>(
     () => ({
       capsules,
+      selfCapsules,
+      sentCapsules,
+      receivedCapsules,
       isLoading,
       error,
       locale,
@@ -508,6 +579,9 @@ export function TimeEchoProvider({
       createCapsule,
       updateReality,
       updateLetterNote,
+      openCapsule,
+      getSharedByToken,
+      openSharedByToken,
       archiveCapsule,
       restoreCapsule,
       deleteCapsule,
@@ -520,6 +594,9 @@ export function TimeEchoProvider({
     }),
     [
       capsules,
+      selfCapsules,
+      sentCapsules,
+      receivedCapsules,
       isLoading,
       error,
       locale,
@@ -533,6 +610,9 @@ export function TimeEchoProvider({
       createCapsule,
       updateReality,
       updateLetterNote,
+      openCapsule,
+      getSharedByToken,
+      openSharedByToken,
       archiveCapsule,
       restoreCapsule,
       deleteCapsule,

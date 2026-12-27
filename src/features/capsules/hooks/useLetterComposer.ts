@@ -8,6 +8,7 @@ import {
   CreateLetterInput,
   Letter,
   PredictionCategory,
+  RecipientMode,
   SupportedLanguage,
 } from "@/types/timeecho";
 
@@ -17,6 +18,10 @@ export interface LetterComposerState {
   title: string;
   content: string;
   email: string;
+  recipientMode: RecipientMode;
+  recipientName: string;
+  recipientEmail: string;
+  senderName: string;
   scheduledAt: string;
   horizonPreset: HorizonPreset;
   language: SupportedLanguage;
@@ -68,6 +73,10 @@ const DEFAULT_STATE: LetterComposerState = {
   title: "",
   content: "",
   email: "",
+  recipientMode: "self",
+  recipientName: "",
+  recipientEmail: "",
+  senderName: "",
   scheduledAt: "",
   horizonPreset: "1y",
   language: "es",
@@ -205,6 +214,38 @@ export function useLetterComposer(
       errs.email = t("composer.errors.emailInvalid");
     }
 
+    if (form.recipientMode === "other") {
+      const rName = form.recipientName.trim();
+      const sName = form.senderName.trim();
+      const rEmail = form.recipientEmail.trim().toLowerCase();
+
+      if (rName && rName.length > 50) {
+        errs.recipientName = t("recipient.composer.errors.recipientNameLength");
+      }
+
+      if (sName && sName.length > 50) {
+        errs.senderName = t("recipient.composer.errors.senderNameLength");
+      }
+
+      if (!rEmail) {
+        errs.recipientEmail = t(
+          "recipient.composer.errors.recipientEmailRequired",
+        );
+      } else if (rEmail.length > 254) {
+        errs.recipientEmail = t(
+          "recipient.composer.errors.recipientEmailLength",
+        );
+      } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rEmail)) {
+        errs.recipientEmail = t(
+          "recipient.composer.errors.recipientEmailInvalid",
+        );
+      } else if (effectiveEmail && rEmail === effectiveEmail.toLowerCase()) {
+        errs.recipientEmail = t(
+          "recipient.composer.errors.recipientEmailSameAsSelf",
+        );
+      }
+    }
+
     const scheduledTime = new Date(form.scheduledAt).getTime();
     const minCustom = new Date();
     minCustom.setDate(minCustom.getDate() + 3);
@@ -220,6 +261,10 @@ export function useLetterComposer(
     form.title,
     form.content,
     form.email,
+    form.recipientMode,
+    form.recipientName,
+    form.recipientEmail,
+    form.senderName,
     form.scheduledAt,
     user?.email,
     isAuthenticated,
@@ -296,9 +341,11 @@ export function useLetterComposer(
       setError(null);
 
       try {
-        const validPredictions = form.predictions.filter(
-          (p) => p.prediction.trim() !== "",
-        );
+        const isRecipientMode = form.recipientMode === "other";
+
+        const validPredictions = isRecipientMode
+          ? []
+          : form.predictions.filter((p) => p.prediction.trim() !== "");
 
         const effectiveEmail = (form.email || user?.email || "").trim();
 
@@ -309,9 +356,10 @@ export function useLetterComposer(
             : "UTC");
 
         const hasEmotionalSnapshot =
-          form.emotionalSnapshot.happinessLevel !== null ||
-          form.emotionalSnapshot.anxietyLevel !== null ||
-          form.emotionalSnapshot.motivationLevel !== null;
+          !isRecipientMode &&
+          (form.emotionalSnapshot.happinessLevel !== null ||
+            form.emotionalSnapshot.anxietyLevel !== null ||
+            form.emotionalSnapshot.motivationLevel !== null);
 
         const payload: CreateLetterInput = {
           title: form.title.trim(),
@@ -322,6 +370,13 @@ export function useLetterComposer(
           timezone: userTimezone,
           stampId: form.stamp_slug || form.stampId || undefined,
           stamp_slug: form.stamp_slug || form.stampId || undefined,
+          ...(isRecipientMode
+            ? {
+                recipientEmail: form.recipientEmail.trim().toLowerCase(),
+                recipientName: form.recipientName.trim() || undefined,
+                senderName: form.senderName.trim() || undefined,
+              }
+            : {}),
           ...(hasEmotionalSnapshot
             ? {
                 emotionalSnapshot: {

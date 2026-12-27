@@ -337,7 +337,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     pathname === "/privacy" ||
     pathname === "/special-dates" ||
     pathname.startsWith("/special-dates/") ||
-    pathname.startsWith("/letters/success");
+    pathname.startsWith("/letters/success") ||
+    pathname.startsWith("/letters/shared");
 
   if (isPublicPage) {
     return (
